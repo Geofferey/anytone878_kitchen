@@ -144,6 +144,12 @@ Leave without tuning and the radio is exactly as you left it. A row takes about 
   intact), then `tools/radio.py flash out/<build>/<stem>.CDD --yes`. A bad image can be fixed the
   same way with the stock `.CDD`. Don't do the PTT+PF1 "Initialize" step unless the radio asks;
   it resets settings and channels.
+- **Flashing without buttons** (radio already runs a build with the debug channel):
+  `tools/selfflash.py flash out/<build>/<build>.bin`. Rewrites only the 4 KB blocks that changed
+  (`--all`: every block, ~35 s), verifies everything, then reboots. The app stops while it runs; if
+  the host side dies mid-way, rerun the same command (it resumes). The bootloader is never touched,
+  so PTT+PF3 always remains the way back. It refuses an image without the debug channel unless you
+  pass `--no-debug-ok` (after that, only PTT+PF3 flashing works).
 - Live debugging needs the debug-channel firmware: see `docs/debug_channel.md` (build, flash,
   `radio.py peek/poke/call/key/screen`, wire format).
 - `radio.py` refuses writes outside RAM and requires `--yes` for anything that changes the radio.
