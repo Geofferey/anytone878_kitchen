@@ -1,0 +1,11 @@
+#!/bin/bash
+# probectl start|stop|status : the single-bit register fuzz (probe.py fuzz) as a managed background job.
+# Results: out/regprobe/fuzz/run-<pid>.jsonl (resumable: a restart skips candidates already recorded), log.txt.
+HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../../../.." && pwd)
+OUT=$ROOT/out/regprobe/fuzz; P=$OUT/pid; PY=${PY:-$ROOT/.venv/bin/python}
+case "$1" in
+  start) mkdir -p "$OUT"; cd "$HERE" && exec setsid -w "$PY" -I probe.py fuzz "$OUT" >> "$OUT/log.txt" 2>&1 ;;
+  stop) [ -f "$P" ] && kill -TERM -- "-$(cat "$P")"; while [ -f "$P" ] && kill -0 "$(cat "$P")" 2>/dev/null; do sleep 0.5; done; echo stopped ;;
+  status) [ -f "$P" ] && kill -0 "$(cat "$P")" 2>/dev/null && echo "running $(cat "$P")" || echo "not running" ;;
+  *) echo "usage: $0 start|stop|status" >&2; exit 2 ;;
+esac

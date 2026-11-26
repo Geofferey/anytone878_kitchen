@@ -2,7 +2,7 @@
  *
  * Open:  assign key function 55 "Predicting" (a no-op in V4.00) to any PF/P key in the radio's key
  *        menu; this mod installs scope_open in key_fn_table[55]. Opens from the standby screen.
- * Keys:  knob CW/CCW (0x11/0x12) move the cursor; Up/Down (0x0F/0x10) waterfall speed (160/80/40/20
+ * Keys:  knob CW/CCW (0x11/0x12) move the cursor (accelerated: fast turning moves up to 8 columns/detent); Up/Down (0x0F/0x10) waterfall speed (160/80/40/20
  *        measurements per row); P2 (0x14) zooms in x8 around the cursor, and at
  *        the finest level tunes the main VFO (RAM) to the cursor and exits; P1 (0x13) zooms out,
  *        exits at the full band; Exit (0x0E) exits; PTT exits (radio restored) and then transmits.
@@ -14,11 +14,14 @@
  * Hooks (task_p10_keys_ui, task_p12_display): bl ui_key_handler -> scope_key, bl ptt_press ->
  * scope_ptt, bl ui_render -> scope_render. Each passes through to stock unless the scope is open.
  * Scanning runs in its own uC/OS task (priority SCAN_PRIO, created on first open) and drives the
- * AT1846S under at1846_bus_sem: write 0x29/0x2A, RX restart via 0x30, wait 20 ms (RSSI averaging 2,
- * timed on the DWT cycle counter), check the
- * synthesizer readback, read RSSI (median of 3). Drawing happens only in p12 under lcd_bus_sem
+ * AT1846S under at1846_bus_sem: write 0x29/0x2A, RX restart via 0x30, wait DWELL_MS (fast AGC 0x33,
+ * RSSI averaging 2, timed on the DWT cycle counter), check the synthesizer readback, read RSSI
+ * (median of 3). On open it loads the stock 12.5 kHz analog profile, so a 25 kHz channel (or a
+ * dual-watch peek's profile) can't skew the readings. Drawing happens only in p12 under lcd_bus_sem
  * (the LCD shares PE7-14 with the keypad matrix). While open: dual watch and power save paused,
- * squelch thresholds maxed (0x49), the band's RX front end on. Exit restores through the stock path
+ * squelch thresholds maxed (0x49), the band's RX front end on. Stock RF re-entries (task_p7) can
+ * reload a channel profile over the scope's setup mid-scan; measure() detects it on the 0x33 AGC
+ * sentinel and re-arms. Exit restores through the stock path
  * (sides_reload_freqs + chan_apply + rf_cmd_post(1)), done by the scan task.
  * Integer only. Measurements behind the numbers: OVERVIEW "RF path" (scanning, front ends). */
 #include "fw.h"
@@ -29,10 +32,24 @@
 _Static_assert(SCOPE_ID <= 0x22 && SCOPE_ID != 0x13 && SCOPE_ID != 0x21, "screen id collides with stock modes");
 #define FN_ID      55            /* key function "Predicting" */
 #define SCAN_PRIO  15
-#define DWELL_MS   20            /* RSSI settle after an RX restart, with averaging AVG (calibrated
-                                    against an 80 ms ground truth: no bias, ~3 dB error; stock
-                                    averaging needs 25 ms) */
+#define DWELL_MS   15            /* RSSI settle after an RX restart with AGC_33 and averaging AVG: the floor
+                                    and strong carriers are true from ~6 ms, a +15 dB carrier only from ~13-15 ms
+                                    (single reads at 13 ms still 10 dB low now and then). Stock AGC is still
+                                    7 dB low on it at 27 ms; the old 20 ms dwell read it 8 dB low.
+                                    regprobe/README.md */
+#define EARLY_MS   7             /* adaptive dwell: first read. Empty channels and strong carriers are already
+                                    true here, so they stop; only readings between floor+EARLY_EMPTY and
+                                    floor+EARLY_STRONG (a weaker carrier still rising) wait for DWELL_MS.
+                                    Full sweeps: mean ~8 ms instead of 15, steady carriers (+11..+40 dB)
+                                    within +-3 dB of an 80 ms reference, ~11% of channels take the long wait */
+#define EARLY_EMPTY  2           /* dB above the running raw floor */
+#define EARLY_STRONG 18
+#define FLOOR_N    40            /* raw final readings kept for that floor (30th percentile) */
 #define AVG        2             /* AT1846S 0x5A[11:10] RSSI averaging while scanning (stock: 3) */
+#define AGC_33     0x44DD        /* AT1846S 0x33 ("AGC number") while scanning: the stock DMR-profile value.
+                                    With the analog profile's 0x4493 the AGC hunts after every RX restart
+                                    (floor +20 dB, carriers -15 dB at 5 ms; true only after ~27 ms). The stock
+                                    exit (profile reload) restores it. */
 #define CYC_PER_MS 120000u       /* SYSCLK 120 MHz (DWT cycle counter) */
 #define SPEEDS     4             /* row = COLS >> speed measurements; Up/Down change it */
 #define COLS       160
@@ -74,6 +91,10 @@ struct state {
     volatile uint8_t speed;       /* 0..SPEEDS-1: each measurement covers 1 << speed columns */
     uint8_t  pad;
     uint16_t v5a;                 /* stock 0x5A (RSSI averaging), restored on exit */
+    uint8_t  fl_ring[FLOOR_N];    /* last raw final readings (not peak-held): the adaptive dwell's floor */
+    uint8_t  fl_n, fl_i;          /* fill count (reset on open and every new view), next slot */
+    uint32_t knob_t;              /* DWT cycle count at the last knob detent (knob acceleration) */
+    uint8_t  knob_dir;            /* its direction: 1 CW, 2 CCW */
 };
 #define S ((struct state *)MOD_RAM)
 _Static_assert(sizeof(struct state) <= MOD_RAM_SIZE, "struct state doesn't fit the RAM slice");
@@ -246,17 +267,37 @@ static void draw_waterfall(void)
 /* Sleep most of the dwell (other tasks run), spin the last few ms on the cycle counter for an exact
  * DWELL_MS instead of rounding up to whole 5 ms ticks. Without a running counter (emulator) the
  * OS sleep alone is used. */
-static void dwell(uint32_t t0)
+static void dwell(uint32_t t0, uint32_t ms)
 {
-    OSTimeDly(3);                                 /* 10..15 ms */
+    uint32_t el = (DWT_CYCCNT - t0) / CYC_PER_MS;
+    if (ms >= el + 5)
+        OSTimeDly((ms - el) / 5);                 /* whole 5 ms ticks that fit (the first sleeps 0..5 ms),
+                                                     then spin; only idle runs below prio 15 */
     uint32_t now = DWT_CYCCNT;
     if (now == t0)
         return;
-    while (DWT_CYCCNT - t0 < DWELL_MS * CYC_PER_MS)
+    while (DWT_CYCCNT - t0 < ms * CYC_PER_MS)
         ;
 }
 static void bus_take(void) { uint8_t e; OSSemPend(at1846_bus_sem, 0, &e); }
 static void bus_give(void) { OSSemPost(at1846_bus_sem); }
+
+/* Chip configuration for scanning: stock 12.5 kHz analog profile, fast AGC, max squelch thresholds,
+ * band front end. Re-run when the stock RF path re-enters (see measure). */
+static void chip_setup(void)
+{
+    bus_take();
+    at1846_profile_analog();                      /* 12.5 kHz analog profile (incl. the page-1 AGC table),
+                                                     whatever the channel or a dual-watch peek left loaded */
+    S->v30 = (at1846_read_reg(0x30) & 0xFFFF) & ~0x3000u;   /* 12.5 kHz filter/DSP band mode */
+    at1846_write_reg(0x5A, (S->v5a & ~0x0C00u) | (AVG << 10));
+    at1846_write_reg(0x33, AGC_33);               /* fast-settling AGC */
+    at1846_write_reg(0x05, 0x8763);               /* normal reference mode (readback scale) */
+    at1846_write_reg(0x49, 0x3FFF);               /* squelch thresholds max: keep audio shut */
+    if (S->lo < 30000000u) { at1846_uhf_frontend_set(0); at1846_vhf_frontend_set(1); }
+    else { at1846_vhf_frontend_set(0); at1846_uhf_frontend_set(1); }
+    bus_give();
+}
 
 static void acquire(void)
 {
@@ -266,15 +307,11 @@ static void acquire(void)
     radio_settings[0x0B] = 0;                     /* power save: sleeps the front ends */
     DEMCR |= 1u << 24;                            /* TRCENA, then the DWT cycle counter */
     DWT_CTRL |= 1u;
-    bus_take();
-    S->v30 = at1846_read_reg(0x30) & 0xFFFF;
+    bus_take();                                   /* stock 0x5A (RSSI averaging): saved once, profile
+                                                     reloads don't rewrite it, so it must not be re-read */
     S->v5a = (uint16_t)at1846_read_reg(0x5A);
-    at1846_write_reg(0x5A, (S->v5a & ~0x0C00u) | (AVG << 10));
-    at1846_write_reg(0x05, 0x8763);               /* normal reference mode (readback scale) */
-    at1846_write_reg(0x49, 0x3FFF);               /* squelch thresholds max: keep audio shut */
-    if (S->lo < 30000000u) { at1846_uhf_frontend_set(0); at1846_vhf_frontend_set(1); }
-    else { at1846_vhf_frontend_set(0); at1846_uhf_frontend_set(1); }
     bus_give();
+    chip_setup();
     S->acquired = 1;
 }
 
@@ -338,6 +375,28 @@ static uint32_t track_pwm(uint32_t f)
 }
 
 /* One measurement at f (10 Hz units). Returns dB, 0 if the step was disturbed. */
+static uint32_t rssi3(void)                       /* median of 3 0x1B reads (drops a bus-glitch read) */
+{
+    uint32_t a = at1846_read_reg(0x1B) >> 8 & 0xFF, b = at1846_read_reg(0x1B) >> 8 & 0xFF,
+             c = at1846_read_reg(0x1B) >> 8 & 0xFF;
+    return a > b ? (b > c ? b : (a > c ? c : a)) : (a > c ? a : (b > c ? c : b));
+}
+
+/* 30th percentile of the recent raw readings, 0 while fewer than 10 are known */
+static uint32_t raw_floor(void)
+{
+    uint32_t n = S->fl_n, k = n * 3 / 10, below = 0;
+    if (n < 10)
+        return 0;
+    for (uint32_t v = 1; v < 256; v++) {          /* smallest v with more than k readings <= v */
+        for (uint32_t i = 0; i < n; i++)
+            below += S->fl_ring[i] == v;
+        if (below > k)
+            return v;
+    }
+    return 255;
+}
+
 static uint32_t measure(uint32_t f)
 {
     uint32_t w = (f << 4) / 100, d = S->div;      /* reg 0x29/0x2A = f_kHz x 16 */
@@ -349,17 +408,39 @@ static uint32_t measure(uint32_t f)
     at1846_write_reg(0x30, S->v30);
     uint32_t t0 = DWT_CYCCNT;
     bus_give();
-    dwell(t0);
+    dwell(t0, EARLY_MS);
     bus_take();
     uint32_t rb = ((at1846_read_reg(0x29) & 0xFFFF) << 16) | (at1846_read_reg(0x2A) & 0xFFFF);
-    uint32_t a = at1846_read_reg(0x1B) >> 8 & 0xFF, b = at1846_read_reg(0x1B) >> 8 & 0xFF,
-             c = at1846_read_reg(0x1B) >> 8 & 0xFF;
+    uint32_t agc = at1846_read_reg(0x33) & 0xFFFF;
+    uint32_t m = rssi3();
     bus_give();
     /* readback = VCO/6 in 1/4424.6 kHz units: rb*6000 ~ f * div * 44246; tolerance 50 kHz */
     uint64_t got = (uint64_t)rb * 6000u, want = (uint64_t)f * d * 44246u, tol = (uint64_t)5000u * d * 44246u;
     if (got + tol < want || got > want + tol)
         return 0;
-    uint32_t m = a > b ? (b > c ? b : (a > c ? c : a)) : (a > c ? a : (b > c ? c : b));
+    /* Only the scope writes AGC_33, so anything else here means the stock RF path re-entered while
+     * open (task_p7 rf_cmd_apply_lo: a key, a popup, the squelch machinery) and reloaded a channel
+     * profile. Its slow AGC + 25k gain make every RSSI read high, then the floor tracker eats the
+     * jump and the whole band goes dark: re-arm, and re-converge the display from scratch. */
+    if (agc != AGC_33) {
+        chip_setup();
+        S->fl_n = 0;
+        S->rows_done = 0;
+        S->nrows = 0;
+        for (int c = 0; c < COLS; c++) { S->cur[c] = 0; S->peak[c] = 0; }
+        S->dirty |= D_ROW;
+        return 0;
+    }
+    uint32_t fl = raw_floor();
+    if (!fl || (m > fl + EARLY_EMPTY && m < fl + EARLY_STRONG)) {   /* maybe a weaker carrier, still rising */
+        dwell(t0, DWELL_MS);
+        bus_take();
+        m = rssi3();
+        bus_give();
+    }
+    S->fl_ring[S->fl_i] = (uint8_t)m;
+    S->fl_i = (uint8_t)((S->fl_i + 1) % FLOOR_N);
+    if (S->fl_n < FLOOR_N) S->fl_n++;
     return m ? m : 1;
 }
 
@@ -394,6 +475,7 @@ void scope_scan_step(void)
     uint32_t g = S->gen;
     if (g != S->row_gen) {                        /* zoom changed: new view, fresh history */
         S->row_gen = g;
+        S->fl_n = 0;                              /* and a fresh floor for the adaptive dwell */
         S->col = 0;
         S->nrows = 0;
         S->rows_done = 0;
@@ -467,6 +549,7 @@ void scope_open(void)
     S->start = S->lo;
     S->span = S->hi - S->lo;
     S->level = 0;
+    S->fl_n = 0;
     S->cursor = (uint8_t)col_of(f);
     S->tune = 0;
     S->to_standby = 0;
@@ -489,7 +572,7 @@ static void exit_now(uint32_t tune)
     if (S->state == ST_RUN) {
         S->state = ST_HALT;
         for (int i = 0; i < 40 && S->state != ST_HALTED; i++)
-            OSTimeDly(1);                         /* <= one measurement (~30 ms) */
+            OSTimeDly(1);                         /* <= one measurement (~10 ms) */
     }
     S->tune = tune;
     S->to_standby = 1;
@@ -524,6 +607,19 @@ static void install(void)
         key_fn_table[FN_ID] = scope_open;
 }
 
+/* Knob acceleration: detents in the same direction less than 120/60/30 ms apart move the cursor 2/4/8
+ * columns (one fast spin crosses the 160 columns in ~25 detents); a slow turn or a reversal is 1 column.
+ * Timed on the DWT cycle counter (running once the scan task has started; 0 = not running: 1 column). */
+static uint32_t knob_step(uint32_t dir)
+{
+    uint32_t now = DWT_CYCCNT, ms = (now - S->knob_t) / CYC_PER_MS, step = 1;
+    if (now != S->knob_t && dir == S->knob_dir)
+        step = ms < 30 ? 8 : ms < 60 ? 4 : ms < 120 ? 2 : 1;
+    S->knob_t = now;
+    S->knob_dir = (uint8_t)dir;
+    return step;
+}
+
 void scope_key(void)
 {
     install();
@@ -538,8 +634,10 @@ void scope_key(void)
     }
     ui_activity_wake();                           /* stock does this first: backlight, power save */
     switch (key_code) {
-    case 0x11: if (S->cursor < COLS - 1) S->cursor++; S->dirty |= D_CUR; break;
-    case 0x12: if (S->cursor > 0) S->cursor--; S->dirty |= D_CUR; break;
+    case 0x11: { uint32_t c = S->cursor + knob_step(1); S->cursor = (uint8_t)(c < COLS ? c : COLS - 1);
+                 S->dirty |= D_CUR; break; }
+    case 0x12: { uint32_t st = knob_step(2); S->cursor = (uint8_t)(S->cursor > st ? S->cursor - st : 0);
+                 S->dirty |= D_CUR; break; }
     case 0x0F:                                    /* Up: faster waterfall (fewer, wider columns) */
     case 0x10:                                    /* Down: slower, full resolution */
         if (key_code == 0x0F ? S->speed + 1 < SPEEDS : S->speed > 0) {

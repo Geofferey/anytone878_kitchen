@@ -4,9 +4,13 @@
     scope.py                          full UHF lock range (393-572 MHz), one sample per column
     scope.py 430 450 --step 0.025     every 25 kHz channel, each column = max of its channels
     scope.py --once                   one sweep, then exit
-    options: --avg 0..3   RSSI averaging (AT1846S 0x5A[11:10]); 3 = stock (default, accurate),
-                          2/1/0 = faster but read high and miss weak/strong contrast (coarse look only)
-             --dwell MS   wait after each retune before reading RSSI (default per --avg)
+    options: --stock-agc  keep the stock analog AGC (0x33 = 0x4493): weak carriers still read low at 27 ms.
+                          Default: fast AGC (0x33 = 0x44DD, the stock DMR value), averaging 2, 15 ms dwell:
+                          true to +-5 dB incl. weak carriers, ~2x fewer ms per step (regprobe/README.md)
+             --avg 0..3   RSSI averaging (AT1846S 0x5A[11:10]); default 2 (fast AGC) / 3 (stock AGC)
+             --dwell MS   wait after each retune before reading RSSI (default 15 fast AGC / per --avg)
+             --fixed-dwell  fast AGC without the adaptive early read (default: read at 7 ms, wait the full
+                          dwell only when the reading is between floor+2 and floor+18 dB: may be rising)
              --floor/--ceil DB   fixed colour scale (default: auto from the data)
              --csv FILE   append every sweep (unix time, then one RSSI per sampled frequency)
              --no-verify  skip the per-step synthesizer readback check (a bit faster, may log bad steps)
@@ -15,8 +19,10 @@ Needs the debug firmware (patches/mkpatch_debug.py baseline or a mod image), rad
 screen, not transmitting. RX only. Each step drives the AT1846S directly: write the frequency word
 (0x29/0x2A = f_kHz x 16), restart RX (0x30 bit 5 off/on: the synthesizer only takes a new frequency on
 RX start, and locks in < 2 ms), wait for RSSI to settle, read 0x1B[15:8] (dB). The restart resets the
-RSSI/AGC path, so the dwell sets the speed: ~30 ms/step (full UHF, 1 sample per column: a few s/row;
-every 25 kHz channel: ~3.5 min/row). Faster averaging (--avg 1/0, ~16 ms/step) reads 6-16 dB high.
+RSSI/AGC path, so the dwell sets the speed. With the stock analog AGC the floor overshoots and carriers
+undershoot for ~27 ms after each restart; with the fast AGC setting the floor and strong carriers are
+true from ~6 ms, a +15 dB carrier from ~13-15 ms. Chip accesses take at1846_bus_sem (OSSemAccept/OSSemPost
+over the debug channel), so they can't land inside the RF task's page-1 (AGC table) window.
 Each step is verified against the synthesizer readback (VCO/6 in 1/4424.6 kHz units), because a write
 occasionally collides with the firmware's own RF code on the shared bus.
 While scanning, dual watch and power save are paused (power save sleeps the front ends, which shows
@@ -39,6 +45,7 @@ from radio import Radio
 # firmware (D878UV V4.00) addresses: annotations/names.txt, globals.txt
 AT_READ, AT_WRITE = 0x0807A73A, 0x0807A6FC
 AT_RESET, AT_INIT = 0x0805E870, 0x0805E8CE
+AT_PROFILE_ANALOG = 0x0805EAB0  # stock 12.5 kHz analog register profile (page 0 + page-1 AGC table)
 SIDES_RELOAD, CHAN_APPLY, RF_CMD_POST, APP_EVENT_POST = 0x080630FE, 0x08016112, 0x08061772, 0x08042828
 RF_TX_ACTIVE, SCREEN_ID, RADIO_SETTINGS = 0x200001B1, 0x20000951, 0x20007FF8
 DUAL_WATCH = RADIO_SETTINGS + 0x2D
@@ -48,7 +55,10 @@ CAL = dict(vhf=(0x20009FF4, 39), m220=(0x2000A042, 6), uhf=(0x20009FD6, 13))   #
 FRONTEND_SHADOW = 0x20000C0C   # at1846_reg1f_shadow: chip GPIOs, [9:8] VHF, [1:0] UHF front end, 11 = on
 
 LOCK_RANGES = ((129.84, 178.17, 6), (194.75, 288.73, 4), (389.48, 577.6, 2))   # MHz, divider
-DWELL = {3: 25.0, 2: 20.0, 1: 15.0, 0: 15.0}      # ms
+DWELL = {3: 25.0, 2: 20.0, 1: 15.0, 0: 15.0}      # ms, stock AGC
+FAST_AGC, FAST_DWELL = 0x44DD, 15.0                # 0x33 value and dwell for the fast AGC
+EARLY_MS, EARLY_EMPTY, EARLY_STRONG = 7.0, 2, 18   # adaptive dwell (as the scope mod): see Scope.step
+OS_SEM_ACCEPT, OS_SEM_POST, BUS_SEM_PTR = 0x08096988, 0x08096C1C, 0x20000C10
 RB_PER_KHZ = 4424.6                                # readback units per kHz of VCO/6
 PALETTE = [16, 17, 18, 19, 20, 21, 27, 33, 39, 45, 51, 50, 49, 48, 47, 46, 82, 118, 154, 190, 226,
            220, 214, 208, 202, 196, 197, 198, 199, 200, 201, 207, 213, 219, 225, 231]
@@ -62,8 +72,13 @@ def divider(f):
 
 
 class Scope:
-    def __init__(self, r, avg, dwell, verify):
-        self.r, self.verify = r, verify
+    def __init__(self, r, avg, dwell, verify, fast_agc=False, bus_lock=False):
+        """fast_agc: write 0x33 = FAST_AGC in setup(). bus_lock: hold at1846_bus_sem around chip access
+        (callers that manage the semaphore themselves leave it off)."""
+        self.r, self.verify, self.fast_agc, self.bus_lock = r, verify, fast_agc, bus_lock
+        self.held = 0
+        self.adaptive = False                    # early read at EARLY_MS, long wait only if it may be rising
+        self.recent = []                         # raw final readings (this band) for the adaptive floor
         self.dwell = dwell / 1e3
         self.bad = 0
         if r.peek(RF_TX_ACTIVE, 1)[0]:
@@ -81,7 +96,40 @@ class Scope:
         self.band = None
         self.setup()
 
+    def lock(self):
+        if not self.bus_lock:
+            return
+        if self.held == 0:
+            if not hasattr(self, "_sem"):
+                self._sem = struct.unpack("<I", self.r.peek(BUS_SEM_PTR, 4))[0]
+            t0 = time.time()
+            while self.call(OS_SEM_ACCEPT, self._sem) & 0xFFFF == 0:
+                if time.time() - t0 > 2:
+                    raise IOError("could not take at1846_bus_sem")
+                time.sleep(0.002)
+        self.held += 1
+
+    def unlock(self):
+        if not self.bus_lock:
+            return
+        self.held -= 1
+        if self.held == 0:
+            self.call(OS_SEM_POST, self._sem)
+
     def setup(self):
+        self.lock()
+        try:
+            self._setup()
+        finally:
+            self.unlock()
+
+    def _setup(self):
+        if self.fast_agc:
+            # 12.5 kHz analog profile whatever the channel (or a dual-watch peek) left loaded, then the fast AGC;
+            # the stock profile reload in restore() puts the channel's own values back
+            self.call(AT_PROFILE_ANALOG)
+            self.v30 &= ~0x3000
+            self.wr(0x33, FAST_AGC)
         self.wr(0x5A, (self.v5a & ~0x0C00) | (self.avg << 10))
         self.wr(0x05, 0x8763)                    # normal reference mode (readback scale assumes it)
         self.band = None
@@ -108,6 +156,8 @@ class Scope:
     def frontend(self, f):
         """Enable the RX front end for f (stock: at1846_vhf_frontend_set / at1846_uhf_frontend_set), disable the other."""
         band = "uhf" if f >= 300 else "vhf"
+        if band != getattr(self, "recent_band", None):
+            self.recent, self.recent_band = [], band   # other band, other floor
         if band == self.band:
             return
         v = struct.unpack("<H", self.r.peek(FRONTEND_SHADOW, 2))[0] & 0xFCFC
@@ -120,6 +170,13 @@ class Scope:
         return self.r.call(fn | 1, *a)[0]
 
     def rd(self, reg):
+        self.lock()
+        try:
+            return self._rd(reg)
+        finally:
+            self.unlock()
+
+    def _rd(self, reg):
         for _ in range(4):
             v = self.call(AT_READ, reg) & 0xFFFF
             if v != 0xFFFF:                      # bus collision with the RF task
@@ -127,7 +184,11 @@ class Scope:
         return None
 
     def wr(self, reg, v):
-        self.call(AT_WRITE, reg, v)
+        self.lock()
+        try:
+            self.call(AT_WRITE, reg, v)
+        finally:
+            self.unlock()
 
     def step(self, f):
         """Retune to f MHz, return RSSI dB or None (unreachable / failed)."""
@@ -138,29 +199,55 @@ class Scope:
         self.track(f)
         for attempt in range(2):
             w = int(round(f * 16000))
-            self.wr(0x29, w >> 16)
-            self.wr(0x2A, w & 0xFFFF)
-            self.wr(0x30, self.v30 & ~0x20)
-            self.wr(0x30, self.v30)
-            t0 = time.perf_counter()
-            ok = True
-            if self.verify:
-                hi, lo = self.rd(0x29), self.rd(0x2A)
-                ok = hi is not None and lo is not None and \
-                    abs(((hi << 16) | lo) / RB_PER_KHZ * 6 / d - f * 1000) < 50
+            self.lock()                          # one semaphore round trip per block, not per register
+            try:
+                self.wr(0x29, w >> 16)
+                self.wr(0x2A, w & 0xFFFF)
+                self.wr(0x30, self.v30 & ~0x20)
+                self.wr(0x30, self.v30)
+                t0 = time.perf_counter()
+                ok = True
+                if self.verify:
+                    hi, lo = self.rd(0x29), self.rd(0x2A)
+                    ok = hi is not None and lo is not None and \
+                        abs(((hi << 16) | lo) / RB_PER_KHZ * 6 / d - f * 1000) < 50
+            finally:
+                self.unlock()
+            if not ok:
+                continue
+            if self.adaptive and len(self.recent) >= 10:
+                while time.perf_counter() - t0 < EARLY_MS / 1e3:
+                    pass
+                v = self.rssi3()
+                fl = sorted(self.recent)[len(self.recent) * 3 // 10]
+                if v is not None and (v <= fl + EARLY_EMPTY or v >= fl + EARLY_STRONG):   # empty / strong: done
+                    return self.done(v)
             while time.perf_counter() - t0 < self.dwell:
                 pass
-            if ok:
-                v = sorted(x >> 8 for x in (self.rd(0x1B), self.rd(0x1B), self.rd(0x1B)) if x is not None)
-                if v:                            # median: drops the odd bus-glitch read (0xE1, 0xFF..)
-                    self.bad = 0
-                    return float(v[len(v) // 2])
+            v = self.rssi3()
+            if v is not None:
+                return self.done(v)
         self.bad += 1
         if self.bad >= 3:                        # synth wedged? (OVERVIEW: chip reset recipe)
             self.reset_chip()
         return None
 
+    def rssi3(self):
+        """median of 3 0x1B reads (drops the odd bus-glitch read: 0xE1, 0xFF..), None if all failed"""
+        self.lock()
+        try:
+            v = sorted(x >> 8 for x in (self.rd(0x1B), self.rd(0x1B), self.rd(0x1B)) if x is not None)
+        finally:
+            self.unlock()
+        return v[len(v) // 2] if v else None
+
+    def done(self, v):
+        self.bad = 0
+        self.recent = (self.recent + [v])[-40:]
+        return float(v)
+
     def reset_chip(self):
+        self.held = 0
         self.call(AT_RESET)
         time.sleep(0.3)
         self.call(AT_INIT)
@@ -218,7 +305,9 @@ def main():
     ap.add_argument("start", nargs="?", type=float, default=393.0, help="MHz (default 393)")
     ap.add_argument("stop", nargs="?", type=float, default=572.0, help="MHz (default 572)")
     ap.add_argument("--step", type=float, help="MHz between samples (default: one per column)")
-    ap.add_argument("--avg", type=int, choices=(0, 1, 2, 3), default=3)
+    ap.add_argument("--avg", type=int, choices=(0, 1, 2, 3))
+    ap.add_argument("--stock-agc", action="store_true", help="keep the stock analog AGC (slower dwell needed)")
+    ap.add_argument("--fixed-dwell", action="store_true", help="always wait the full dwell (no early read)")
     ap.add_argument("--dwell", type=float, help="ms after retune before reading RSSI")
     ap.add_argument("--floor", type=float)
     ap.add_argument("--ceil", type=float)
@@ -241,7 +330,10 @@ def main():
     col_of = [min(cols - 1, int((f - a.start) / span * cols)) for f in freqs]
 
     r = Radio(a.port) if a.port else Radio()
-    s = Scope(r, a.avg, a.dwell if a.dwell is not None else DWELL[a.avg], not a.no_verify)
+    avg = a.avg if a.avg is not None else (3 if a.stock_agc else 2)
+    dwell = a.dwell if a.dwell is not None else (DWELL[avg] if a.stock_agc else FAST_DWELL)
+    s = Scope(r, avg, dwell, not a.no_verify, fast_agc=not a.stock_agc, bus_lock=True)
+    s.adaptive = not a.stock_agc and not a.fixed_dwell and a.dwell is None
     csv = open(a.csv, "a") if a.csv else None
     seen = []
     try:

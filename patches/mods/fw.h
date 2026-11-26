@@ -61,6 +61,7 @@ uint32_t at1846_read_reg(uint32_t reg);
 void at1846_write_reg(uint32_t reg, uint32_t val);
 void at1846_vhf_frontend_set(int on);              /* unlocked: hold at1846_bus_sem */
 void at1846_uhf_frontend_set(int on);
+void at1846_profile_analog(void);                  /* unlocked: 12.5 kHz analog register profile, incl. page 1 (0x7F) */
 void sides_reload_freqs(void);
 void chan_apply(void);
 void rf_cmd_post(uint32_t cmd);

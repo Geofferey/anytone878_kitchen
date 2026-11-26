@@ -7,7 +7,7 @@ from unicorn.arm_const import UC_ARM_REG_SP
 
 NAME = "scope"
 VERSION = 1
-RAM = 7552                        # struct state (7544 B: 64x160 4-bit waterfall, 2 KB task stack)
+RAM = 7600                        # struct state (64x160 4-bit waterfall, 2 KB task stack, floor ring)
 SOURCES = ["scope.c"]
 HOOKS = [
     dict(site=0x080124E2, orig="fef712fd", asm="bl {scope_key}",
@@ -77,8 +77,8 @@ def test(e, m, fw):
     e.w8(RS + 0x2C, 0); e.w8(RS + 0x15, 1); e.w8(RS + 0x2D, 1); e.w8(RS + 0x0B, 1)
 
     log = {k: [] for k in ("ukh", "render", "ptt", "wake", "post", "text", "reload", "apply", "cmd",
-                           "task", "dly", "vhf", "uhf", "sem", "pwm", "vm")}
-    chip = dict(word=0, wrong=0, regs={0x30: 0x4026, 0x5A: 0x0CDD})
+                           "task", "dly", "vhf", "uhf", "sem", "pwm", "vm", "prof")}
+    chip = dict(word=0, wrong=0, regs={0x30: 0x7026, 0x5A: 0x0CDD, 0x33: 0x4495})   # main side: a 25 kHz channel
 
     def rd(e):
         r = e.arg(0)
@@ -131,6 +131,7 @@ def test(e, m, fw):
                   ("sides_reload_freqs", lambda e: log["reload"].append(1)), ("chan_apply", lambda e: log["apply"].append(1)),
                   ("rf_cmd_post", lambda e: log["cmd"].append(e.arg(0))), ("OSTaskCreate", task), ("OSTimeDly", dly),
                   ("OSSemPend", lambda e: log["sem"].append(("P", e.arg(0)))), ("OSSemPost", lambda e: log["sem"].append(("V", e.arg(0)))),
+                  ("at1846_profile_analog", lambda e: log["prof"].append(len(log["sem"]))),
                   ("at1846_vhf_frontend_set", lambda e: log["vhf"].append(e.arg(0))),
                   ("at1846_uhf_frontend_set", lambda e: log["uhf"].append(e.arg(0))),
                   ("freq_10hz_to_bcd", f2b), ("key_pf_vfo_mr", vfo_mr),
@@ -179,6 +180,12 @@ def test(e, m, fw):
     assert e.r8(RS + 0x2D) == 0 and e.r8(RS + 0x0B) == 0, "dual watch / power save not paused"
     assert chip["regs"][0x49] == 0x3FFF and chip["regs"][0x05] == 0x8763
     assert chip["regs"][0x5A] == 0x08DD, "RSSI averaging not set to 2 while scanning"
+    assert chip["regs"][0x33] == 0x44DD, "fast AGC (0x33) not set while scanning"
+    assert len(log["prof"]) == 1 and log["sem"][log["prof"][0] - 1][0] == "P", "analog profile not loaded under the bus semaphore"
+    assert chip["regs"][0x30] & 0x3000 == 0 and chip["regs"][0x30] & 0x20, "RX restart not in 12.5 kHz mode"
+    # adaptive dwell: early read (OSTimeDly(1)) every step; the long wait (OSTimeDly(3)) only while the floor is
+    # unknown (first 10 readings of a view): here every reading is the floor (30) or a strong carrier (60)
+    assert log["dly"].count(1) >= 160 and log["dly"].count(3) == 10, (log["dly"].count(1), log["dly"].count(3))
     assert log["uhf"][-1] == 1 and log["vhf"][-1] == 0, "UHF front end not selected"
     assert e.r8(S + O_NROWS) == 1 and 0x40000000 in log["post"]
     vals = e.read(S + O_CUR, 160)
@@ -189,6 +196,16 @@ def test(e, m, fw):
         assert v == track_pwm(w * 100 // 16), (w, v, track_pwm(w * 100 // 16))
     pend = [x for x in log["sem"] if x[0] == "P"]; post = [x for x in log["sem"] if x[0] == "V"]
     assert len(pend) == len(post), "bus semaphore unbalanced"
+
+    # 3b. stock RF re-entry mid-scan (task_p7 reloads a channel profile over the scope's setup):
+    # detected on the 0x33 sentinel, chip config re-applied, waterfall + floor reset
+    chip["regs"][0x33] = 0x4495; chip["regs"][0x49] = 0x0E19; chip["regs"][0x3A] = 0x44C3
+    call("scope_scan_step")
+    assert chip["regs"][0x33] == 0x44DD and chip["regs"][0x49] == 0x3FFF, "stock reload not re-armed"
+    assert len(log["prof"]) == 2 and log["sem"][log["prof"][1] - 1][0] == "P", "re-arm not under the bus semaphore"
+    assert e.r8(S + O_NROWS) == 0 and all(v == 0 for v in e.read(S + O_CUR, 160)), "display not reset on re-arm"
+    pend = [x for x in log["sem"] if x[0] == "P"]; post = [x for x in log["sem"] if x[0] == "V"]
+    assert len(pend) == len(post), "bus semaphore unbalanced after re-arm"
 
     # speed x4: a row is 40 measurements, each filling 4 columns
     e.w8(fw["key_code"], 0x0F); call("scope_key"); e.w8(fw["key_code"], 0x0F); call("scope_key")
@@ -217,6 +234,22 @@ def test(e, m, fw):
     assert e.r8(S + O_CURSOR) == 3 and log["wake"]
     e.w8(fw["key_code"], 0x12); call("scope_key")
     assert e.r8(S + O_CURSOR) == 2
+    # knob acceleration: fast detents (DWT cycle counter, 120 MHz) move further; slow or reversed: 1 column
+    DWT = 0xE0001004
+    def knob(k, ms):
+        e.w32(DWT, (e.r32(DWT) + ms * 120000) & 0xFFFFFFFF); e.w8(fw["key_code"], k); call("scope_key")
+    e.w8(S + O_CURSOR, 10); e.w32(DWT, 1)
+    knob(0x11, 500); assert e.r8(S + O_CURSOR) == 11, e.r8(S + O_CURSOR)        # first CW after CCW: 1
+    for ms, want in ((20, 19), (20, 27), (45, 31), (90, 33), (200, 34)):
+        knob(0x11, ms); assert e.r8(S + O_CURSOR) == want, (ms, e.r8(S + O_CURSOR), want)
+    knob(0x12, 20); assert e.r8(S + O_CURSOR) == 33, e.r8(S + O_CURSOR)        # reversal: 1
+    knob(0x12, 20); assert e.r8(S + O_CURSOR) == 25, e.r8(S + O_CURSOR)
+    for _ in range(10): knob(0x12, 10)
+    assert e.r8(S + O_CURSOR) == 0, "clamped at 0"
+    e.w8(S + O_CURSOR, 150)
+    for _ in range(5): knob(0x11, 10)
+    assert e.r8(S + O_CURSOR) == 159, "clamped at the right edge"
+    e.w32(DWT, 0)                                 # counter "not running" again for the tests below
     target = (SIGNAL - 39300000) * 160 // 17900000
     e.w8(S + O_CURSOR, target)
     spans = []
@@ -297,4 +330,4 @@ def test(e, m, fw):
     assert st() == ST_STOP and e.r8(S + O_STANDBY) == 0 and log["render"] == [1]
     call("scope_service")
     assert st() == ST_IDLE and e.r8(fw["screen_id"]) == 7
-    return "Predicting selectable (short/long), passthrough, band select, speed keys, sweep + takeover + tracking filter, render, knob/zoom/carrier, readback reject, exit/restore, tune (VFO / channel->VFO / V/M refused), PTT, stuck exit, screen loss"
+    return "Predicting selectable (short/long), passthrough, band select, speed keys, sweep + takeover + tracking filter, re-arm on stock profile reload, render, knob (+acceleration)/zoom/carrier, readback reject, exit/restore, tune (VFO / channel->VFO / V/M refused), PTT, stuck exit, screen loss"

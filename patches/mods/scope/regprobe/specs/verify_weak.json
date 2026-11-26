@@ -1,0 +1,18 @@
+{
+ "targets": {
+  "empty_vhf": 162.3,
+  "weak_vhf": 161.775,
+  "sig_vhf": 162.55,
+  "empty2_vhf": 162.1
+ },
+ "variants": {
+  "33=44dd": {
+   "0x33": "0x44dd"
+  },
+  "33=44d3": {
+   "0x33": "0x44d3"
+  }
+ },
+ "rounds": 3,
+ "reps": 6
+}

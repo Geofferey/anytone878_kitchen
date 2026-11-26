@@ -1,0 +1,86 @@
+{
+ "spans": [
+  [
+   160.0,
+   164.0,
+   0.025
+  ],
+  [
+   420.0,
+   430.0,
+   0.0625
+  ]
+ ],
+ "rounds": 2,
+ "configs": {
+  "dd15": {
+   "avg": 2,
+   "dwell": 15,
+   "regs": {
+    "0x33": "0x44dd"
+   }
+  },
+  "ad7_m0": {
+   "avg": 2,
+   "regs": {
+    "0x33": "0x44dd"
+   },
+   "adaptive": {
+    "t1": 7,
+    "t2": 15,
+    "margin": 0,
+    "strong": 18
+   }
+  },
+  "ad7_m-1": {
+   "avg": 2,
+   "regs": {
+    "0x33": "0x44dd"
+   },
+   "adaptive": {
+    "t1": 7,
+    "t2": 15,
+    "margin": -1,
+    "strong": 18
+   }
+  },
+  "ad7_m+2": {
+   "avg": 2,
+   "regs": {
+    "0x33": "0x44dd"
+   },
+   "adaptive": {
+    "t1": 7,
+    "t2": 15,
+    "margin": 2,
+    "strong": 18
+   }
+  },
+  "ad7_slope": {
+   "avg": 2,
+   "regs": {
+    "0x33": "0x44dd"
+   },
+   "adaptive": {
+    "t1": 7,
+    "t2": 15,
+    "margin": 0,
+    "strong": 18,
+    "ta": 4,
+    "slope": 2
+   }
+  },
+  "ad8_m0": {
+   "avg": 2,
+   "regs": {
+    "0x33": "0x44dd"
+   },
+   "adaptive": {
+    "t1": 8,
+    "t2": 15,
+    "margin": 0,
+    "strong": 18
+   }
+  }
+ }
+}
