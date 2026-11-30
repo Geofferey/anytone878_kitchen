@@ -39,6 +39,8 @@ int  ax25_fcs_check(volatile uint8_t *start, uint32_t offset);
 /* --- UI / keys / display (docs/ui.md) --- */
 extern volatile uint8_t  screen_id;
 extern volatile uint8_t  key_code;
+extern volatile uint8_t  key_post_code;            /* key_post_wait posts this to p10 */
+void key_post_wait(void);
 extern volatile uint8_t  radio_settings[256];
 extern volatile uint32_t disp_dirty_bits;
 extern volatile uint16_t ui_fg_color, ui_bg_color;
