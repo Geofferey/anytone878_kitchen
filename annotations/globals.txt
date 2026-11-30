@@ -124,10 +124,10 @@
 200049B8 chan_rec_a             u8[128] # side A channel/VFO record (codeplug channel format; VFO A = channel 4000 @ NAND 0xFC0800, 2nd half @ +0x2000): +0 RX BCD 10 Hz, +4 TX offset BCD, +8 sign/bw/power/type
 20004A38 chan_rec_b             u8[128] # side B record (VFO B = channel 4001 @ NAND 0xFC0840)
 200003E0 other_chan_rec         ptr    # record of the non-main side (cur_chan_rec = main side)
-200003C4 rx_freq_a              u32    # side A RX, 10 Hz units (sides_reload_freqs)
-200003C8 rx_freq_b              u32    # side B RX, 10 Hz units
-200003B8 tx_freq_a              u32    # side A TX, 10 Hz units
-200003BC tx_freq_b              u32    # side B TX, 10 Hz units
+200003C4 rx_freq_a              u32    # MAIN side RX (cur_chan_rec), 10 Hz units; not literally side A (sides_reload_freqs)
+200003C8 rx_freq_b              u32    # SUB side RX (other_chan_rec), 10 Hz units
+200003B8 tx_freq_a              u32    # MAIN side TX incl. repeater offset, 10 Hz units
+200003BC tx_freq_b              u32    # SUB side TX, 10 Hz units
 20000CB8 rf_side                u8     # side the RF is on now (0 A, 1 B); rx/tx_freq_10hz follow it
 200065E4 freq_entry_digits      u8[10] # keypad frequency entry string (vfo_freq_digit_entry)
 20000F5D aprs_3rdparty_hdr      u8     # # '}' 3rd-party frame: inner header was parsed
@@ -166,3 +166,10 @@
 2000C63A aprs_msg_requester_call u8     # [6] # requester call from a received message (aprs_sms_build_record)
 2000C640 aprs_msg_requester_ssid u8     # # requester ssid from a received message
 200011C5 g_sct_boot_mode        u8     # SCT boot-block variant: 0 = send as stored; 1/2/3 patch bytes at block offsets 0x34C/0x352/0x45D while sending
+20001088 usb_tx_done            u8     # 1 = last usb_cdc_tx finished (set by usb_cdc_in_done; a multiple of 64 gets a ZLP first)
+2000108C usb_tx_len             u32    # length of the transfer usb_cdc_tx started; usb_cdc_in_done sends a ZLP if it is a multiple of 64
+20000B50 aprs_tx_freq_10hz      u32    # APRS AFSK TX frequency used by rf_tx_aprs_afsk; set from the channel's APRS report slot on channel switch
+2000A475 aprs_preamble_flags    u8     # flags sent before an AFSK frame (afsk_state_reset), default 0x3C
+20000984 menu_icon_shift        u8     # top-menu icon index +1 for IDs >= 8 when set (renderer FUN_08035114)
+20000960 lcd_round_flags        u8     # corner-rounding flags for lcd_fill_rect_rounded (icon row draw)
+20001328 OSTime                 u32    # uC/OS tick counter (5 ms), 0 at boot

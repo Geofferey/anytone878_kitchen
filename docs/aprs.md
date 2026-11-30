@@ -185,6 +185,120 @@ de-emphasis tilt) through the real hook site and checks what reaches the parser.
 and compares the result with `tools/afsk1200.py`. The worst case is about 1000 instructions in one
 interrupt (a frame completing).
 
+## The tnc mod (KISS TNC on the USB port)
+
+`patches/modbuild.py tnc …` (use it instead of `aprs_rx`). `tnc.c` `#include`s `aprs_rx.c`, so it
+has the same demodulator and hooks and does everything aprs_rx does. It uses aprs_rx's two override
+points: `APRS_DEMOD_ON()` (when the demod runs) and `APRS_ON_FRAME()` (every CRC-checked frame).
+It also raises the demod's frame limit to full AX.25 (330 body bytes). Frames over the stock
+191-byte limit go only to the host. Using it: README "KISS TNC".
+
+**Mode.** The main menu gets a last row, "TNC Mode: Off/On"; Enter toggles it, and so does
+`kiss.py on`. Both just post a request; task p3 does the work (`tnc_mode_apply`).
+- **Entering** turns dual watch off (`radio_settings[0x2D]`) and clears the main channel's mode bits
+  (`cur_chan_rec[8]` [1:0]: 0 analog, 1 digital, 2/3 mixed). It does this in RAM, so a DMR channel
+  becomes analog on its own frequency.
+- **Leaving** puts both back. The mode bits are restored only if the main channel's fingerprint
+  still matches; if you switched channels meanwhile, the new one is left alone. Leaving also calls
+  `settings_save_nand` and `chan_rec_save_current`, in case a save during TNC mode stored the
+  analog copy.
+- **Persistence:** the mode and the originals live in settings bytes 0x54–0x56 (below). The stock
+  settings save stores them with everything else, so TNC mode survives a power cycle.
+- **At boot:** 1 s into p3 the mode is re-applied. Dual watch is already stored off, and the
+  channel, which reloads from NAND with its own mode, is made analog again.
+- **Warm resets** (`flash.py`'s reset, for one) keep RAM, so mod state survives them.
+  `OSTime` going backwards marks the reboot.
+- Every mode change ends with `sides_reload_freqs` + `chan_apply` + `rf_cmd_post(1)`, so
+  `aprs_sigdec` re-decides whether the demod runs. While TNC mode is on, the demod runs on every
+  analog channel.
+- **Status row:** `tnc_status_bar` wraps `paint_standby`'s `status_bar_paint` call (0x0803F8D8).
+  While on, it draws a red "TNC" in the row's free gap (x 88–111, between the encryption icon slot
+  and the timeslot text, which is digital-only); it erases the gap once after leaving.
+- The row: `menu_L1_show`'s `menu_top_hide_count` call returns one more row and points
+  `list_items` at a RAM copy of the 12 items plus our label. The stock visible→ID map
+  (`menu_top_vis_to_id`) sends the row after the last visible one to logical ID 12 whatever is
+  hidden, so the copy puts the label at 12.
+- `menu_L1_enter`'s `menu_goto_node(7, 1)` toggles instead when the cursor is on that row, then
+  posts the in-place redraw event 0x607E5.
+- The icon: icons are 16×16 RGB565 images in SPI flash at 0x1A0000 + 0x200·slot (+0x2000 for the
+  selected row), stored column-major. They have black (0x0000) or blue (0x0254) backgrounds built
+  in. ID 12 lands on slot 11 (12 when `menu_icon_shift` is set), and that slot is erased flash.
+  `tnc_icon` wraps the renderer's two top-menu `menu_icon_row` calls: after the stock draw, it
+  paints its own 16×16 image over that slot, using the same LCD bus sequence as `lcd_blit_spi16`.
+
+**Spare settings bytes (for any mod).** `radio_settings` 0x00–0xEF is the part
+`settings_save_nand` writes to NAND 0x2500000 (A/B pair) and the boot code reloads. A few of its bytes
+are referenced by no firmware code, are blank in the CPS map
+(`docs/ref/anytone-flash-tools/at-d878uv_memory.md`) and read 0 on a configured radio:
+- **0x54–0x56: taken by tnc.** 0x54 = flags (0x80 set, 0x01 on, 0x02 dual watch saved, 0x04 mode
+  saved, bits 4:3 = mode); 0x55 = original dual watch; 0x56 = channel fingerprint.
+- **Still free:** 0x3D, 0x40, 0x6A–0x6D.
+
+To use one: set the byte, then call `settings_save_nand()`. Don't use 0x58–0x70 or 0x71–0xAD:
+they're used (VFO scan limits, CPS fields) even where no code names them as bytes. A codeplug write
+from CPS may rewrite these bytes. A free NAND block pair would have needed a full codeplug map: the
+talk-group list alone fills 0x2680000–0x28FFFFF (1000 entries per pair, 10 pairs), SMS fills
+0x1680000–0x2440000, and contacts can grow to 0x76FFFFF.
+
+**USB.** The debug channel answers exact D0/D1/D2 packets first. Every other OUT packet reaches
+`usb_pc_link_step`, which re-arms EP3 and then dispatches; the mod's hook replaces that re-arm.
+- In TNC mode the hook takes the packet as KISS and zeroes `usb_rx_pending_len`, so there's no
+  CPS dispatch.
+- It re-arms only once the decoder has room. While a frame waits for the channel, the rest of the
+  packet stays in `pc_buf` unarmed and the host is held off by NAKs. That's flow control for free.
+  `usb_rx_done` stays 1, so the stock code calls the hook again every loop and the backlog drains
+  as soon as the frame is sent.
+- Output to the host goes from task p3 (`tnc_p3`, in place of its `radio_quiesce_for_pc` call,
+  every 10 ms) in packets of at most 63 bytes. `usb_ep_tx_start` copies a packet that size
+  straight into the USB buffer and needs no zero-length packet, so a debug reply can't corrupt the
+  next one. Before each packet it waits for `usb_tx_done`, for up to 200 ms.
+- KISS commands:
+
+  | Command | Handling |
+  |---|---|
+  | 0 data | frame to transmit |
+  | 1 TXDELAY | preamble flags = TXDELAY·10 ms / 6.67 ms; restored after the frame |
+  | 2 P, 3 SlotTime | used for CSMA |
+  | 6 SetHardware "EXIT" | leaves TNC mode |
+  | everything else, including 0xFF | ignored |
+
+  Port nibbles are ignored.
+
+**TX path** (stock APRS AFSK, reused):
+1. The TX state machine (in `tnc_p3`) waits for `rf_tx_active`, `sig_seq_state` and `ana_sq_open`
+   to clear, then for p-persistence.
+2. It checks the main side: `cur_chan_rec[8] & 3` must be 0 (pure analog) and `tx_freq_a` must
+   equal `rx_freq_a`. The `_a` variables are the main side, the `_b` ones the sub side.
+3. It sets `aprs_tx_freq_10hz` to `tx_freq_a` and `aprs_tx_restore_after` to 1, then calls
+   `rf_cmd_post(0x16)`.
+4. `rf_cmd_apply_hi` → `rf_tx_aprs_afsk` (keys up on `aprs_tx_freq_10hz` with the APRS tone and
+   bandwidth settings) → `afsk_tx_arm` → `aprs_tx_frame_prepare`. The hook there (`tnc_prepare`)
+   writes 7E + frame + FCS + 7E into `aprs_tx_frame` instead of calling `aprs_build_tx_frame`.
+5. `aprs_tx_freq_10hz` and the preamble are restored when `sig_seq_state` returns to 0.
+6. Timeouts drop the frame if the rf task never builds it (3 s) or the AFSK end never shows (30 s).
+
+The bit pump (`afsk_next_bit` then `afsk_bit_advance`, from `DMA1_Channel7_IRQHandler`) bit-stuffs
+everything except the first and last byte. It resets its ones-count on a zero in
+`afsk_bit_advance`, not in `afsk_next_bit`, so emulating `afsk_next_bit` alone shows false
+stuffing. The pump destroys `aprs_tx_frame` while sending.
+
+**Verification:**
+- The builder test plays AFSK through the TIM6 hook and checks the KISS bytes that go out,
+  including escapes and a 300-byte frame.
+- It feeds KISS split across 64-byte packets through the arm hook, and checks flow control,
+  CSMA, the TX frequency and the TXDELAY preamble.
+- It runs the stock `aprs_tx_frame_prepare` with the hook, then the stock bit pump, then an HDLC
+  decode, and compares the result with frame + FCS.
+- It checks that offset and digital channels are refused.
+- Mode: a digital channel with dual watch on goes analog with dual watch off, and the originals are
+  saved. EXIT restores both. TNC mode is restored after a warm reset and after a power cycle. A
+  channel switched in between is left alone. It also checks the status-row label.
+- It runs the real `menu_top_hide_count`/`menu_top_vis_to_id` for analog/digital and with and
+  without a BT board.
+- It compares the icon pixels and checks EXIT.
+
+On the air (2-hop digipeat heard back) via `tools/kiss.py`.
+
 ## Open questions
 - What "On(Mute)" changes (likely mutes the speaker while a frame is received).
 - Which modules answer `+APRS:` (D878UVII Plus BT/APRS board?), and whether the binary-protocol

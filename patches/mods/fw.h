@@ -56,7 +56,8 @@ void lcd_write_cmd(uint32_t cmd);
 void lcd_text_centered(int x0, int x1, int y, int font_h, const char *s, int flag);
 
 /* --- RF / channel (OVERVIEW "RF") --- */
-extern volatile uint32_t rx_freq_a, rx_freq_b;
+extern volatile uint32_t rx_freq_a, rx_freq_b;     /* a = main side, b = sub (rf_freq_select_active) */
+extern volatile uint32_t tx_freq_a, tx_freq_b;
 extern uint8_t *volatile cur_chan_rec;             /* main side's channel/VFO record */
 extern void *volatile at1846_bus_sem;              /* OS_EVENT*: AT1846S bus */
 uint32_t at1846_read_reg(uint32_t reg);
@@ -66,14 +67,59 @@ void at1846_uhf_frontend_set(int on);
 void at1846_profile_analog(void);                  /* unlocked: 12.5 kHz analog register profile, incl. page 1 (0x7F) */
 void sides_reload_freqs(void);
 void chan_apply(void);
+void settings_save_nand(void);                     /* radio_settings[0..0xEF] (+ zone channels) -> NAND 0x2500000 A/B */
+void chan_rec_save_current(void);                  /* cur_chan_rec -> NAND (VFO block or its memory channel) */
 void rf_cmd_post(uint32_t cmd);
 void freq_10hz_to_bcd(uint32_t f, uint8_t *out);
 void frontend_tune_pwm_write(uint32_t v);          /* RX tracking filter (TIM3 CCR1) */
 extern volatile uint16_t rf_tune_cal_vhf[39], rf_tune_cal_220[6], rf_tune_cal_uhf[13];
 void key_pf_vfo_mr(void);                          /* stock VF/MR toggle of the main side (screen 0/9 only) */
 
+/* --- USB CDC link (docs/pc_link.md) --- */
+extern volatile uint8_t  pc_buf[1024];             /* EP3 OUT packets land at [0..63] */
+extern uint8_t usb_cdc_handle[];
+extern volatile uint32_t usb_rx_pending_len;       /* low 16 bits = OUT packet length; stock clears it 32-bit */
+extern volatile uint8_t  usb_rx_done;              /* OUT transfer complete, EP not re-armed yet */
+extern volatile uint8_t  usb_dev_state;            /* 3 = configured */
+extern volatile uint8_t  usb_tx_done;
+extern volatile uint32_t usb_tx_len;
+extern volatile uint8_t  powersave_active;
+extern volatile uint16_t powersave_hold;
+void usb_cdc_rx_arm(void *handle);
+void usb_ep_tx_start(void *handle, uint32_t ep, const void *buf, uint32_t len);   /* copies the first packet at once */
+void radio_quiesce_for_pc(void);
+
+/* --- APRS TX (docs/aprs.md) --- */
+extern volatile uint8_t  sig_seq_state;            /* != 0 while the AFSK frame is going out */
+extern volatile uint8_t  aprs_tx_restore_after;
+extern volatile uint8_t  aprs_tx_frame[500];       /* 0x7E, body, FCS, 0x7E; destroyed while sent */
+extern volatile uint16_t aprs_tx_frame_len;        /* total incl. both flags */
+extern volatile uint32_t aprs_tx_freq_10hz;
+extern volatile uint8_t  aprs_preamble_flags;     /* APRS setting: flags before a frame */
+extern volatile uint32_t tx_freq_10hz;
+void aprs_build_tx_frame(void);
+
+/* --- menus (docs/ui.md) --- */
+extern const char *const *volatile list_items;
+extern volatile uint32_t list_count;
+extern volatile uint32_t list_cursor;
+uint32_t menu_top_hide_count(uint32_t n);
+uint32_t menu_top_vis_to_id(uint32_t vis);
+void menu_goto_node(uint32_t node, uint32_t redraw);
+extern volatile uint8_t  menu_icon_shift;          /* top-menu icon slot +1 for IDs >= 8 */
+/* one menu row's icon: clears around it, blits the 16x16 RGB565 icon at SPI flash addr to (ix, iy) */
+uint32_t menu_icon_row(int x0, int y, int w, int h, int ix, int iy, uint32_t addr);
+void lcd_bus_put_byte(uint32_t b);                 /* LCD 8080 bus: caller drives CS PB12, RS PB10, WR PB13 */
+void GPIO_SetBits(void *port, uint32_t pins);
+void GPIO_ResetBits(void *port, uint32_t pins);
+#define GPIOB ((void *)0x40010C00)
+void status_bar_paint(void);                       /* top status row, screens < 0x0D */
+uint32_t lcd_draw_text(uint32_t x, uint32_t y, int w, int h, int font, const char *s, int a7, int a8);
+void lcd_fill_rect_rounded(uint32_t x0, uint32_t y0, uint32_t x1, uint32_t y1, uint32_t color);
+
 /* --- uC/OS-II --- */
 extern void *volatile OSTCBPrioTbl[64];
+extern volatile uint32_t OSTime;                   /* 5 ms ticks since boot (also after a warm reset) */
 void OSSemPend(void *ev, uint32_t timeout, uint8_t *err);
 uint32_t OSSemPost(void *ev);
 void OSTimeDly(uint32_t ticks);                    /* 5 ms ticks */

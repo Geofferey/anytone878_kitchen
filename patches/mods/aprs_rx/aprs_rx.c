@@ -16,13 +16,25 @@
  *                          stops at the first '~' and would reject frames with 0x7E in the info)
  *   bt_board_probe         starts with aprs_board_present = 1: APRS RX menus visible
  *
- * Model and test oracle: tools/afsk1200.py. Interrupt code is integer-only. */
+ * Model and test oracle: tools/afsk1200.py. Interrupt code is integer-only.
+ * The tnc mod #includes this file and overrides two points: APRS_DEMOD_ON() (when the demod runs) and
+ * APRS_ON_FRAME(buf, n) (every CRC-checked frame, body + FCS, before the stock hand-over), and may raise
+ * MAXF (frames longer than STOCK_MAXF then reach only APRS_ON_FRAME). */
 #include "fw.h"
+#ifndef APRS_DEMOD_ON
+#define APRS_DEMOD_ON() aprs_channel()
+#endif
+#ifndef APRS_ON_FRAME
+#define APRS_ON_FRAME(buf, n) ((void)0)
+#endif
 
 #define FS      9600u
 #define SPB     8u                          /* samples per bit */
 #define NSL     4u                          /* slicers */
-#define MAXF    191u                        /* body + FCS: what the stock UART path can deliver (<200 B incl. "+APRS:~" and "~") */
+#define STOCK_MAXF 191u                     /* body + FCS: what the stock UART path can deliver (<200 B incl. "+APRS:~" and "~") */
+#ifndef MAXF
+#define MAXF    STOCK_MAXF                  /* longest frame the demod collects (tnc: full AX.25) */
+#endif
 #define MINF    18u                         /* 2 addresses + ctl + pid + FCS */
 #define STEP    ((uint32_t)(4294967296ull * 1200u / FS))
 #define DUP_TICKS (2u * FS)                 /* same FCS within 2 s = same frame from another slicer */
@@ -195,7 +207,7 @@ void aprs_sigdec(void)
         S->plen = 0; S->ours = 0; S->frames = 0; S->dropped = 0; S->last_fcs = 0; S->ticks = 0;
         MG = MAGIC;
     }
-    if (tim6_audio_mode == 0 && aprs_channel()) {
+    if (tim6_audio_mode == 0 && APRS_DEMOD_ON()) {
         demod_reset();
         tim6_audio_mode = 5;
         tim6_set_rate(RATE_PERIOD, 0);
@@ -212,7 +224,8 @@ void aprs_p14(void)
     }
     uint32_t n = st->plen;
     if (n && !aprs_rx_frame_ready) {
-        if (aprs_channel() && aprs_tx_holdoff == 0 && ana_rx_audio_open) {
+        APRS_ON_FRAME(st->pbuf, n);
+        if (n <= STOCK_MAXF && aprs_channel() && aprs_tx_holdoff == 0 && ana_rx_audio_open) {
             static const char hdr[7] = "+APRS:~";
             for (uint32_t i = 0; i < 7; i++)
                 aprs_rx_frame[i] = (uint8_t)hdr[i];

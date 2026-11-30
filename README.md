@@ -16,6 +16,7 @@ Included mod packages:
 - Software APRS decoder. Add APRS RX to any 878UV, no bluetooth module required.
 - Waterfall spectrum scope with tuning ability. See instructions below.
 - Knob scrolls the menus, like Up/Down. See instructions below.
+- KISS TNC over the USB cable: APRS clients, packet BBS, Winlink. Turn it on from the main menu. See instructions below.
 
 Fun toys that run on your PC and drive the radio over the USB cable (baseline debug firmware, nothing else to flash):
 - `tools/scope.py` turns the radio into a poor man's spectrum analyser. Waterfall right in your terminal, full UHF in a few seconds a sweep. It's no SDR, but it's free.
@@ -44,7 +45,7 @@ DMR/analog handhelds, from Linux:
 
 Written knowledge lives in `docs/`: the RAM debug channel (`debug_channel.md`), the PC/USB
 protocol (`pc_link.md`), the menu/UI engine (`ui.md`), the band-unlock patch (`patch.md`), mods
-(`mods.md`), APRS (`aprs.md`), transmit audio over USB (`tx_audio.md`). `OVERVIEW.md` is a dense map of the whole
+(`mods.md`), APRS and the KISS TNC (`aprs.md`), transmit audio over USB (`tx_audio.md`). `OVERVIEW.md` is a dense map of the whole
 firmware (hardware, tasks, RF, DMR chip protocol), written for AI coding agents but useful to humans.
 
 > **The firmware is not included.** It's AnyTone's copyright. Everyone uses their own copy of the
@@ -122,6 +123,36 @@ clockwise moves down, counter-clockwise moves up. Everywhere else the knob does 
 always did (channel/VFO steps in standby, cursor in the scope). Nothing to set up on the radio. To flip the direction,
 swap `KEY_DOWN`/`KEY_UP` in `patches/mods/knobmenu/knobmenu.c`.
 
+## KISS TNC
+
+Build the `tnc` mod instead of `aprs_rx` (it includes the APRS decoder, so the two are either/or):
+`patches/modbuild.py tnc scope knobmenu selfflash`, then flash it. A new last row appears in the
+main menu, **TNC Mode: Off** (with its own icon); press Enter to toggle it. While it's on, a red
+**TNC** shows in the top status row. Turning it on switches dual watch off and makes the main channel
+analog (a DMR channel or VFO keeps its frequency); turning it off puts both back exactly as they were.
+TNC mode survives power cycles: it's saved with the radio's settings and comes back on at power-up.
+
+While it's on, the USB serial port is a 1200 baud AFSK KISS TNC. Point any KISS application at
+`/dev/ttyACM0` (the baud rate doesn't matter): APRS clients, `kissattach /dev/ttyACM0 radio` for the
+Linux AX.25 stack, BBS and Winlink clients. Full-length AX.25 frames work both ways, connected mode
+included.
+
+- **Receive:** decodes on the main channel (no need for "APRS Receive"). Frames also still go to the radio's own APRS inbox on channels with APRS Receive on.
+- **Transmit:** on the main channel's frequency, after waiting for the squelch to close (KISS P and
+  SlotTime are honoured). TXDELAY from the host sets the preamble; until it sends one, the APRS
+  setting's preamble is used. The radio **refuses to transmit** (drops the frame) while the channel
+  has a repeater offset, so a +5 MHz offset can't send your packets off frequency: use a simplex
+  channel or VFO.
+- **Leaving TNC mode:** the menu row, or from the PC the KISS frame `C0 06 45 58 49 54 C0`
+  (SetHardware "EXIT"; `tools/kiss.py off`). The usual KISS "return" command (0xFF) is ignored on
+  purpose, since apps send it when they close.
+- The CPS programming software doesn't work while TNC mode is on. The debug channel (`radio.py`,
+  `flash.py`) does, but only one program can have the port open at a time.
+
+`tools/kiss.py` drives it without touching the radio: `on` (enter TNC mode over USB), `off`,
+`status` (mode, counters, last TX frequency), `listen [seconds]` (received frames in TNC2 format),
+`send N0CALL APZTNC -p WIDE1-1,WIDE2-1 ">hello"`.
+
 ## Working together
 
 - **`annotations/` is the shared brain**, all plain text so git can merge it: `names.txt`
@@ -154,7 +185,7 @@ swap `KEY_DOWN`/`KEY_UP` in `patches/mods/knobmenu/knobmenu.c`.
   same way with the stock `.CDD`. Don't do the PTT+PF1 "Initialize" step unless the radio asks;
   it resets settings and channels.
 - **Flashing without buttons** (radio already runs a build with the `selfflash` mod, e.g.
-  `patches/modbuild.py aprs_rx scope knobmenu selfflash`): the same `tools/flash.py out/<build>`. Rewrites only the 4 KB blocks that changed
+  `patches/modbuild.py tnc scope knobmenu selfflash`): the same `tools/flash.py out/<build>`. Rewrites only the 4 KB blocks that changed
   (`--all`: every block, ~35 s), verifies everything, then reboots. The app stops while it runs; if
   the host side dies mid-way, rerun the same command (it resumes). The bootloader is never touched,
   so PTT+PF3 always remains the way back. It refuses an image without the debug channel or the selfflash mod unless you
