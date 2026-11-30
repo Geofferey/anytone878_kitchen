@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""selfflash.py : flash a whole application image over the debug channel, no bootloader, no buttons.
+"""selfflash.py : the self-flash (debug channel, no buttons) back end of tools/flash.py, plus dev commands.
+Flash firmware with tools/flash.py IMAGE; it uses this when the running image has the selfflash mod.
 
-    selfflash.py flash IMAGE [--all] [--no-debug-ok]   write IMAGE (.bin/.CDD at 0x08004000), verify, reset
     selfflash.py verify IMAGE                          CRC-compare the radio's flash with IMAGE (needs flasher)
     selfflash.py enter                                 start the flasher only (the app stops), ping it
     selfflash.py reset                                 tell a running flasher to reset the radio
     selfflash.py scratch                               hardware test: write + restore the blank block 0x080F4000
     selfflash.py selftest [IMAGE_A IMAGE_B]            offline: build + emulate (USB and flash controller models)
 
-How: the debug channel pokes patches/selfflash/flasher.c (linked at the free SRAM above the mods) and
-calls it. It never returns: interrupts off, DMA off, then it polls the USB peripheral and keeps the
+How: the running image must carry the `selfflash` mod (patches/mods/selfflash): the host calls its
+loader over the debug channel, which copies the flasher (patches/selfflash/flasher.c, linked at FIXED_BASE
+0x20003000 in app RAM) and jumps to it. It never returns: interrupts off, DMA off, then it polls the USB peripheral and keeps the
 app's enumeration, so the same /dev/ttyACM stays open and the host streams 4 KB blocks with CRC32.
 Unchanged blocks are skipped (by CRC32 of the radio's block), unless --all. The bootloader is never written, so if anything
-fails mid-way the radio is recoverable the stock way (PTT+PF3 at power-on, tools/radio.py flash).
+fails mid-way the radio is recoverable the stock way (tools/flash.py: PTT+PF3 bootloader mode).
 If the host dies mid-way the flasher keeps running: rerun the same command, it picks up.
 Range: blocks 0x08004000-0x080F4FFF. 0x080F5000+ (the app-managed area from 0x080F5800 shares its
 4 KB block) is never touched; the image must be blank (0xFF) there. A shorter image is padded with
@@ -34,9 +35,10 @@ import hcfg  # noqa: E402
 
 SRC = HERE.parent / "patches" / "selfflash" / "flasher.c"
 VERSION = 1
-APP, FL_HI, RAM_FREE0, RAM_END = 0x08004000, 0x080F5000, 0x20015720, 0x20018000
+APP, FL_HI = 0x08004000, 0x080F5000
 BLOCK = 0x1000
 IMG_MAX = 0x080F5800 - APP
+FIXED_BASE = 0x20003000    # selfflash mod: flasher copied here (app RAM, dead once the loader stopped the app)
 P3_SITE = 0x080813D4        # debug v2: task_p3's bl -> dbg_link_step (patches/mkpatch_debug.py)
 CFLAGS = ["--target=thumbv7em-none-eabi", "-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft", "-Oz",
           "-ffreestanding", "-fno-builtin", "-fomit-frame-pointer", "-nostdlib", "-fno-common", "-fno-pic",
@@ -51,6 +53,15 @@ def build(base):
         subprocess.run(["clang", *CFLAGS, "-c", str(SRC), "-o", str(o)], check=True)
         blob, syms = elflink.link(o.read_bytes(), base, {})
     return blob, syms["flasher_entry"]
+
+
+def image_has_selfflash(img):
+    """True if IMAGE's mod table (patches/modbuild.py header at 0x080E7800) lists the selfflash mod."""
+    o = 0x080E7800 - APP
+    if img[o:o + 8] != b"D878MODS":
+        return False
+    n = struct.unpack_from("<H", img, o + 10)[0]
+    return any(img[o + 16 + 32 * i:o + 28 + 32 * i].rstrip(b"\0") == b"selfflash" for i in range(n))
 
 
 def load_image(path):
@@ -160,7 +171,7 @@ def open_radio():
 
 
 def start_flasher(r, log=print):
-    """App running with the debug channel: poke + call the flasher; returns the serial transport."""
+    """App running with the debug channel + selfflash mod: call its loader; returns the serial transport."""
     if r.peek(0x200001B1, 1)[0]:
         raise SystemExit("radio is transmitting")
     w = lambda a: int.from_bytes(r.peek(a, 4), "little")  # noqa: E731
@@ -170,19 +181,15 @@ def start_flasher(r, log=print):
     if ep1 & 0x60F != 1 or ep3 & 0x60F != 3 or pma(bt + 8 * 1) >= 0x200 or pma(bt + 8 * 3 + 4) >= 0x200:
         raise SystemExit("USB endpoint layout not as expected (EP1R %#x EP3R %#x BTABLE %#x): refused"
                          % (ep1, ep3, bt))
-    base = RAM_FREE0
-    for m in r.mods().values():
-        base = max(base, m["ram"] + m["ram_len"])
-    base = (base + 7) & ~7
-    blob, entry = build(base)
-    if base + len(blob) > RAM_END:
-        raise SystemExit("flasher (%d B) does not fit the free SRAM %#x-%#x" % (len(blob), base, RAM_END))
-    r.poke(base, blob)
-    if r.peek(base, len(blob)) != blob:
-        raise IOError("flasher readback mismatch; nothing started")
-    log("flasher: %d bytes at %#x (%d B spare), starting" % (len(blob), base, RAM_END - base - len(blob)))
+    mods = r.mods()
+    if "selfflash" not in mods:
+        raise SystemExit("the running image has no selfflash mod (patches/mods/selfflash): flash an image built "
+                         "with it via bootloader mode (tools/flash.py)")
+    _, entry = build(FIXED_BASE)
+    call = mods["selfflash"]["code"] | 1
+    log("flasher: in the selfflash mod at %#x, loading to %#x" % (call & ~1, FIXED_BASE))
     try:
-        r.call(entry)                  # never answers
+        r.call(call)                   # never answers
     except IOError:
         pass
     t = SerialT(r.s)
@@ -240,28 +247,6 @@ def reset(r, t, log=print):
     return wait_app(log)
 
 
-def do_flash(args):
-    img = load_image(args.image)
-    r, in_fl = open_radio()
-    if not in_fl:
-        live = r.peek(P3_SITE, 4)
-        if img[P3_SITE - APP:P3_SITE - APP + 4] != live and not args.no_debug_ok:
-            raise SystemExit("IMAGE has no debug channel at the p3 hook (different from the running one): "
-                             "after this flash, self-flash won't work until a PTT+PF3 reflash. "
-                             "Pass --no-debug-ok if that's intended.")
-        t = start_flasher(r)
-    else:
-        print("flasher already running (resuming)")
-        t = SerialT(r.s)
-    flash_image(t, img, args.all)
-    bad = verify(t, img)
-    if bad:
-        raise SystemExit("VERIFY FAILED at %s; the flasher is still running, rerun the same command. "
-                         "Do not power off." % ", ".join(hex(a) for a in bad[:8]))
-    print("verified all %d blocks" % ((FL_HI - APP) // BLOCK))
-    reset(r, t)
-
-
 def do_scratch(args):
     a = 0x080F4000
     r, t = get_flasher()
@@ -290,7 +275,7 @@ class Emu:
     program-only-when-erased, page erase; bank1 page size configurable). Any write outside what real
     hardware would accept, or into the bootloader / app-managed area, is recorded in .violations."""
 
-    def __init__(self, flash, base=0x200179D0, page1=0x1000):
+    def __init__(self, flash, base=FIXED_BASE, page1=0x1000):
         from unicorn import Uc, UC_ARCH_ARM, UC_MODE_THUMB, UC_HOOK_MEM_WRITE
         import unicorn.arm_const as A
         self.A = A
@@ -541,10 +526,6 @@ def do_selftest(args):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
-    f = sub.add_parser("flash")
-    f.add_argument("image")
-    f.add_argument("--all", action="store_true", help="erase + rewrite every block, even unchanged ones")
-    f.add_argument("--no-debug-ok", action="store_true", help="allow an image without the debug channel")
     v = sub.add_parser("verify")
     v.add_argument("image")
     sub.add_parser("enter")
@@ -557,8 +538,6 @@ def main():
         if len(args.images) not in (0, 2):
             raise SystemExit("selftest takes zero or two images")
         return do_selftest(args)
-    if args.cmd == "flash":
-        return do_flash(args)
     if args.cmd == "scratch":
         return do_scratch(args)
     r, t = get_flasher()
@@ -568,7 +547,7 @@ def main():
     elif args.cmd == "reset":
         reset(r, t)
     elif args.cmd == "enter":
-        print("flasher running; next: verify IMAGE / flash IMAGE / reset")
+        print("flasher running; next: verify IMAGE / reset, or tools/flash.py IMAGE")
 
 
 if __name__ == "__main__":

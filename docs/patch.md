@@ -145,7 +145,7 @@ Before patching, every halfword in both ranges was checked with Ghidra's xrefs: 
 - **AM is not added.** Only 131–136 MHz of the airband is reachable, and it is heard as FM: an AM carrier with audio comes out as distorted or no audio. Nothing in the firmware or the RDA1846 guide shows an AM mode.
 - **The UI may still refuse some entries.** The VFO keypad entry or channel editing may have their own digit rules, The PC programming software also enforces its own ranges, so out-of-band channels may have to be entered on the radio.
 - **Calibration outside the bands is the edge value, not real calibration.** Expect reduced sensitivity, imperfect squelch, and off-nominal TX power far from the stock bands.
-- **Recovery** if the radio misbehaves: reflash the stock `.CDD` from `firmware/` the same way (`tools/radio.py flash firmware/D878UV_V4.00_20250725.CDD --yes` in PTT+PF3 update mode). The bootloader sits in its own protected 16 KB below 0x08004000.
+- **Recovery** if the radio misbehaves: reflash the stock `.CDD` from `firmware/` the same way (`tools/flash.py firmware/D878UV_V4.00_20250725.CDD --no-selfflash-ok`; it asks for PTT+PF3 update mode). The bootloader sits in its own protected 16 KB below 0x08004000.
 
 ## D878UVII port
 

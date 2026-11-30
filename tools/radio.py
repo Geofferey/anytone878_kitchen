@@ -7,7 +7,7 @@ Read-only by default. Subcommands:
   radio.py dump OUT --skip-contacts  same, but skip the DMR ID / digital contact database
                                     (0x04000000-0x044BFFFF index, 0x04500000-0x07FFFFFF records; reald map)
   radio.py read ADDR LEN            hexdump SPI flash
-  radio.py flash STEM.CDD --yes     firmware upload; radio must be in update mode (PTT+PF3 at power on)
+  (firmware flashing: tools/flash.py)
 Debug-patch commands (firmware built by patches/mkpatch_debug.py; work in normal operation, no session):
   radio.py peek ADDR [LEN]          memory read (RAM / flash / peripherals), hexdump
   radio.py poke ADDR HEX --yes      RAM write (0x20000000-0x20018000 only unless --any)
@@ -155,22 +155,17 @@ class Radio:
         self.call(0x08028F50)
 
     # ---- firmware update (protocol: pc_write_codeplug_block, screen 0x13) ----
-    def flash(self, cdd_path, log=print):
-        cdd = open(cdd_path, "rb").read()
-        stem = cdd_path[:-4]
-        cdi, spi = open(stem + ".CDI", "rb").read(), open(stem + ".spi", "rb").read()
-        model, hw = spi[14:20], spi[22:26]
-        start, size = struct.unpack_from("<II", cdi, 256)
-        assert len(spi) == 51 and len(cdi) == 278 and cdi[:6] == model, "unexpected .spi/.CDI"
-        assert size == len(cdd) == struct.unpack_from("<I", spi, 6)[0], "size mismatch"
-        assert start == 0x08004000, "load address %#x" % start
-        r = self.xfer(b"UPDATE", 1)
-        if r != b"\x06":
-            raise IOError("UPDATE not acked (%r): is the radio in update mode (PTT+PF3)?" % r)
+    # ---- bootloader firmware update (PTT+PF3 at power-on; docs/pc_link.md §9). Use tools/flash.py. ----
+    def boot_handshake(self):
+        """UPDATE + 02: the bootloader answers with its identity (model at [1:7], hw at [9:13]); the app
+        never does (it ignores 02 outside a session), so a reply means bootloader mode. -> ident or None."""
+        if self.xfer(b"UPDATE", 1) != b"\x06":
+            return None
         ident = self.xfer(b"\x02", wait=0.3)
-        if ident[1:7] != model or ident[9:13] != hw:
-            raise IOError("radio %r does not match firmware %r/%r" % (ident, model, hw))
-        log("radio %s %s: sending %d bytes" % (model.decode(), hw.decode(), size))
+        return ident if len(ident) >= 13 else None
+
+    def boot_upload(self, cdd, start, log=print):
+        """After boot_handshake: 32-byte 01 blocks, then 18 (close)."""
         data = cdd + bytes(-len(cdd) % 32)
         t0 = time.time()
         for off in range(0, len(data), 32):
@@ -239,10 +234,6 @@ def main():
                         done = x - start + 16
                         print("%08x  %.0f KB/s  eta %.0f s" % (x, done / 1024 / max(el, 1e-3),
                               (stop - x) / max(done / max(el, 1e-3), 1)), flush=True)
-        elif a.cmd == "flash":
-            if not a.yes:
-                ap.error("flash rewrites the radio firmware; pass --yes")
-            r.flash(a.args[0])
         elif a.cmd == "peek":
             addr = int(a.args[0], 0); n = int(a.args[1], 0) if len(a.args) > 1 else 64
             if not (0x08000000 <= addr < 0x08100000 or 0x20000000 <= addr < 0x20018000

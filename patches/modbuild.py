@@ -11,6 +11,8 @@ Mods live in patches/mods/<name>/: mod.py (NAME, VERSION, RAM bytes, SOURCES, HO
 sources. Each mod is compiled on its own (clang, Thumb-2, soft-float, no writable data) and linked by
 patches/elflink.py into the MOD AREA; firmware names resolve from annotations/ (patches/mods/fw.h
 declares them), the mod's RAM slice is MOD_RAM..MOD_RAM_END.
+Optional mod.prebuild(dir): runs before compiling and may write generated headers into dir (on the
+include path), e.g. the selfflash mod's pre-linked flasher blob.
 
 Mod area (flash after the stock image, never touched by the app; see OVERVIEW "Image"):
   0x080E7600-0x080E77FF  0xFF (rest of the image's last page)
@@ -96,9 +98,13 @@ def firmware_symbols():
 
 def compile_mod(m, tmp):
     objs = []
+    gen = Path(tmp) / ("gen_" + m.NAME)                 # mod.prebuild(gen) may write generated headers here
+    gen.mkdir(exist_ok=True)
+    if hasattr(m, "prebuild"):
+        m.prebuild(gen)
     for src in m.SOURCES:
         o = Path(tmp) / (m.NAME + "_" + Path(src).stem + ".o")
-        subprocess.run(["clang", *CFLAGS, "-I", str(MODS), "-DMOD_RAM_SIZE=%du" % m.RAM,
+        subprocess.run(["clang", *CFLAGS, "-I", str(MODS), "-I", str(gen), "-DMOD_RAM_SIZE=%du" % m.RAM,
                         "-c", str(m.DIR / src), "-o", str(o)], check=True)
         objs.append(o)
     if len(objs) != 1:

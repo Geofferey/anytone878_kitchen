@@ -157,5 +157,8 @@ the first four write flash, and `Y` keys the transmitter. Only one program may h
 - Wire protocol (reald/anytone-flash-tools, matches the app's handler): `UPDATE` → 06; `02` → identity
   (model at [1:7], hw at [9:13], must equal `.spi` [14:20]/[22:26]); then per 32 bytes
   `01 | addr LE32 | data[32] | sum16 LE of addr+data | 06` → 06 (0x15 = checksum error); `18` → 06.
+- The bootloader enumerates exactly like the app (28e9:018a, same strings), so only the protocol tells
+  them apart: the app ignores `02` outside a session, the bootloader answers it with its identity.
+  `tools/flash.py` probes with a debug peek first and `UPDATE`+`02` second, then picks the method.
 - PTT+PF1 at power-on = app "Initialize radio?" (factory init: settings/codeplug must be reloaded).
   Vendor docs require it after version changes; it should not be needed for a same-version patch.

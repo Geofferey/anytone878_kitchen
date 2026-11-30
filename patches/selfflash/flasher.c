@@ -1,8 +1,9 @@
 /* RAM-resident flasher for tools/selfflash.py: rewrites the application flash over the app's own USB
  * connection, without the bootloader and without any firmware change.
  *
- * The host pokes this blob into free SRAM above the mods (debug channel) and `call`s flasher_entry
- * from the PC-link task. It never returns: interrupts off, DMA stopped, own stack in the (now dead)
+ * Carried in flash by the selfflash mod (patches/mods/selfflash, linked at 0x20003000 by its prebuild):
+ * the host `call`s the mod's loader from the PC-link task, which stops IRQs and DMA, copies this blob to
+ * 0x20003000 and jumps to flasher_entry. It never returns: interrupts off, DMA stopped, own stack in the (now dead)
  * app RAM, then it polls the USB device peripheral directly, reusing the app's enumeration and
  * endpoint setup (bulk OUT EP3 = EP3R, bulk IN EP1 = EP1R, buffer table in PMA; the host checks the
  * layout before starting). Nothing here executes from flash, so any app page can be erased.

@@ -61,7 +61,7 @@ pass-through cases) before writing.
 Flash it: power the radio on holding **PTT + PF3** (red LED blinks), then
 
 ```sh
-tools/radio.py flash out/D878UV_V4.00_bandunlock_r1_dbg2/D878UV_V4.00_20250725.CDD --yes
+tools/flash.py out/D878UV_V4.00_bandunlock_r1_dbg2 --no-selfflash-ok   # baseline has no selfflash mod
 ```
 
 The radio installs it and restarts by itself. No "Initialize radio" step is needed; settings and

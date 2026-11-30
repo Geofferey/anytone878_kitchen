@@ -8,7 +8,7 @@ hooks into the stock firmware, and its own emulation test. Mods are built on top
 patches/modbuild.py --list               # available mods
 patches/modbuild.py capture              # -> out/D878UV_V4.00_base+capture/  (.CDD/.CDI/.spi/.bin, mods.map)
 patches/modbuild.py A B                  # several mods in one image (if their hooks don't overlap)
-tools/radio.py flash out/D878UV_V4.00_base+capture/D878UV_V4.00_20250725.CDD --yes
+tools/flash.py out/D878UV_V4.00_base+capture   # add selfflash to the build to keep buttonless flashing
 tools/radio.py mods                      # what a running radio has installed
 ```
 
@@ -49,6 +49,8 @@ patches/mods/<name>/
 - **`test(e, m, fw)`** runs the built image under unicorn (`patches/modemu.py`): stub firmware
   functions, enter at the hook site, check the mod's behaviour. A mod without a meaningful test
   shouldn't be flashed.
+- **`prebuild(gen)`** (optional, in mod.py) runs before compiling; files it writes into `gen` are on the
+  include path (the selfflash mod generates its flasher blob header this way).
 - Interrupt code stays integer-only.
 
 ## Independence
@@ -62,3 +64,4 @@ Mods don't call each other or share RAM. If two mods need the same hook site the
 | `capture` | squelch-triggered RX audio recorder for APRS development (`tools/aprscap.py`) | either/or with `aprs_rx` |
 | `scope` | on-radio spectrum waterfall of the current band (VHF / mid / UHF); open with key function 55 "Predicting" on any PF/P key, knob = cursor, P2 = zoom in (finest level tunes the VFO there; from channel mode it switches to VFO first), P1 = zoom out / exit, Exit exits, PTT exits and transmits. Without a tune the radio is left exactly as it was (`patches/mods/scope/hwtest.py` diffs it on hardware) | combines with either; hooks p10 key/PTT calls and p12 `ui_render` |
 | `knobmenu` | the channel knob scrolls the menu (screen 0x0D), quick list pickers (0x0F) and screen 0x1C as Down (clockwise) / Up (counter-clockwise); all other screens get the stock knob keys | combines with all; hooks the two `key_post_wait` calls in `encoder_poll` (p14), no RAM |
+| `selfflash` | carries the buttonless flasher (`patches/selfflash/flasher.c`, pre-linked at 0x20003000 by `prebuild`) in flash; `tools/selfflash.py` calls its loader instead of uploading the flasher into mod RAM. Build it into every image you want to self-flash from | no hooks, no RAM; the loader must be the mod's first code |

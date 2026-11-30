@@ -150,15 +150,15 @@ swap `KEY_DOWN`/`KEY_UP` in `patches/mods/knobmenu/knobmenu.c`.
   calibration/factory block, contacts) in about 15 minutes. It's read-only. The dump contains your
   personal data: keep it out of the repo (it is, under `out/`).
 - Flashing: power on holding **PTT + PF3** (red LED blinks; this is the bootloader, which stays
-  intact), then `tools/radio.py flash out/<build>/<stem>.CDD --yes`. A bad image can be fixed the
+  intact), then `tools/flash.py out/<build>` (it detects bootloader mode itself). A bad image can be fixed the
   same way with the stock `.CDD`. Don't do the PTT+PF1 "Initialize" step unless the radio asks;
   it resets settings and channels.
-- **Flashing without buttons** (radio already runs a build with the debug channel):
-  `tools/selfflash.py flash out/<build>/<build>.bin`. Rewrites only the 4 KB blocks that changed
+- **Flashing without buttons** (radio already runs a build with the `selfflash` mod, e.g.
+  `patches/modbuild.py aprs_rx scope knobmenu selfflash`): the same `tools/flash.py out/<build>`. Rewrites only the 4 KB blocks that changed
   (`--all`: every block, ~35 s), verifies everything, then reboots. The app stops while it runs; if
   the host side dies mid-way, rerun the same command (it resumes). The bootloader is never touched,
-  so PTT+PF3 always remains the way back. It refuses an image without the debug channel unless you
-  pass `--no-debug-ok` (after that, only PTT+PF3 flashing works).
+  so PTT+PF3 always remains the way back. It refuses an image without the debug channel or the selfflash mod unless you
+  pass `--no-selfflash-ok` (after that, only PTT+PF3 flashing works). `--boot` forces PTT+PF3 mode.
 - Live debugging needs the debug-channel firmware: see `docs/debug_channel.md` (build, flash,
   `radio.py peek/poke/call/key/screen`, wire format).
 - `radio.py` refuses writes outside RAM and requires `--yes` for anything that changes the radio.
