@@ -20,6 +20,16 @@ has a band-unlocked region 1 and extra functionality to allow the agent to work 
 
 You can then ask the agent to apply the modifications included in this package, or start developing your own.
 
+Included mod packages:
+- Software APRS decoder. Add APRS RX to any 878UV, no bluetooth module required.
+- Waterfall spectrum scope with tuning ability. See instructions below.
+- Knob scrolls the menus, like Up/Down. See instructions below.
+- KISS TNC over the USB cable: APRS clients, packet BBS, Winlink. Turn it on from the main menu. See instructions below.
+
+Fun toys that run on your PC and drive the radio over the USB cable (baseline debug firmware, nothing else to flash):
+- `tools/scope.py` turns the radio into a poor man's spectrum analyser. Waterfall right in your terminal, full UHF in a few seconds a sweep. It's no SDR, but it's free.
+- `tools/txaudio.py` transmits a WAV file or text-to-speech straight from your PC using only the data cable.
+
 PS: The documentation below SHOULD be sufficient to modify, patch, and flash custom firmware manually.
 It's a bit of a slog but it's entirely doable.
 
