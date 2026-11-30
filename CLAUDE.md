@@ -5,8 +5,8 @@ firmware. The human owner points you at it and asks for things.
 
 - **Read `OVERVIEW.md` first.** It's the dense map of the firmware and the harness, and it has
   rules for keeping it current: revise it as things change, and don't let it turn into a changelog.
-- `README.md` is for humans. **Everything above "## LLM generated text below" belongs to the owner:
-  don't edit it.** Agent-written docs go below that line and in `docs/`.
+- `README.md` is the owner's pitch to humans: **don't edit it** unless asked. Agent-written docs go
+  in `docs/` (`docs/setup.md`: setup and internals; `docs/features.md`: user guide per feature).
 - Run Python as `.venv/bin/python` (`-I` for the builders), never the system python.
 - Never commit firmware, builds or radio dumps (`firmware/`, `out/`, `work/` are git-ignored for
   that reason). The vendor firmware is copyrighted, and dumps hold personal data.
@@ -14,7 +14,7 @@ firmware. The human owner points you at it and asks for things.
 ## Bootstrapping a fresh checkout
 
 Check what already exists (`.venv/`, `firmware/*.CDD`, `out/`, `work/ghidra`, `scripts/ghidractl
-status`) and do only what's missing. README "Requirements" and "Setup" have the commands. In order:
+status`) and do only what's missing. `docs/setup.md` "Requirements" and "Setup" have the commands. In order:
 
 1. **System packages:** python3 (3.10+), clang, curl. Ask the owner before installing anything with
    sudo.

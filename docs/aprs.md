@@ -191,7 +191,7 @@ interrupt (a frame completing).
 has the same demodulator and hooks and does everything aprs_rx does. It uses aprs_rx's two override
 points: `APRS_DEMOD_ON()` (when the demod runs) and `APRS_ON_FRAME()` (every CRC-checked frame).
 It also raises the demod's frame limit to full AX.25 (330 body bytes). Frames over the stock
-191-byte limit go only to the host. Using it: README "KISS TNC".
+191-byte limit go only to the host. Using it: `docs/features.md` "KISS TNC".
 
 **Mode.** The main menu gets a last row, "TNC Mode: Off/On"; Enter toggles it, and so does
 `kiss.py on`. Both just post a request; task p3 does the work (`tnc_mode_apply`).
