@@ -24,9 +24,9 @@ Cross-session cache shared by every collaborator's agent; lets you orient withou
 - UVII: same codebase (81 % shared, 64 B longer, patch points shifted); ported by signature only, not imported into Ghidra.
 
 ## Quick start
-1. `scripts/setup_venv.sh` (needs `GHIDRA_INSTALL_DIR` = Ghidra 12.1.x) → `.venv`.
-2. `scripts/get_firmware.py <vendor zip/dir>` → `firmware/` (sha256-checked against `tools/hcfg.py MODELS`).
-3. `scripts/bootstrap.sh` → `work/ghidra` (~4 min; or `scripts/project_pack.sh import x.gzf` from a collaborator). Two phases: (1) with analysis: import, CortexSetup, CreateCodePtrFunctions, ApplyFunctions + ApplyNames (analysis then completes table-only code); (2) `-noanalysis`: ApplyFunctions again (exactly `functions.txt`), ApplyNames, ApplyComments, SetupGlobals. Result is identical across machines; selftest verifies names and boundaries.
+1. `scripts/setup_venv.sh` → `.venv`; adds pyghidra only when `GHIDRA_INSTALL_DIR` is Ghidra 12.1.x (JDK 21). Builds, flashing and debug need no Ghidra. Fresh-checkout order and traps: `CLAUDE.md`.
+2. `scripts/get_firmware.py <vendor zip/dir>` → `firmware/` (sha256-checked against `tools/hcfg.py MODELS`). Baseline: `patches/mkpatch_bandunlock.py uv` → `patches/mkpatch_debug.py`; then `patches/modbuild.py …`.
+3. `scripts/bootstrap.sh` → `work/ghidra` (~4 min; Ghidra rejects project paths with a `.`-prefixed component; or `scripts/project_pack.sh import x.gzf` from a collaborator). Two phases: (1) with analysis: import, CortexSetup, CreateCodePtrFunctions, ApplyFunctions + ApplyNames (analysis then completes table-only code); (2) `-noanalysis`: ApplyFunctions again (exactly `functions.txt`), ApplyNames, ApplyComments, SetupGlobals. Result is identical across machines; selftest verifies names and boundaries.
 4. `scripts/ghidractl start` → harness API on :8081 (`scripts/ghidra_serve.py` docstring lists endpoints); optional GhidraMCP backend on :8080 if that extension is installed. `ghidractl status|stop`.
 5. `scripts/selftest.sh` rebuilds every patch to its pinned sha256 (with emulation) and checks the tools.
 6. Ghidra scripts need the project unlocked: `ghidractl stop` → `$GHIDRA_INSTALL_DIR/support/analyzeHeadless work/ghidra d878 -process D878UV_V4.00.bin -noanalysis -scriptPath ghidra_scripts -postScript X.java [args]` → `ghidractl start`.

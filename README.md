@@ -1,31 +1,32 @@
-# AnyTone AT-D878UV firmware kitchen
+# AnyTone AT-D878UV custom firmware kitchen
 
 Hey folks. An actual human here, writing this with my fleshy phalanges. There are too many LLM
 generated project summaries out there. They are difficult to read and frankly it's a bit rude
 to expect humans to ingest so much flavourless "documentation". Here's what you need to know:
 
-- This repo is designed to be used with an agent like Claude Code or Codex. Use a good model.
+- This repo is designed to be used with an agent like Claude Code or Codex. Use a good model. Use Linux.
 - The idea is that you can point your agent at this repo, plug your radio into your PC and vibe code to your heart's content.
 - The difficult bits have been done. You should be able to customize and modify firmware without any reverse engineering experience.
 
-The first step is to backup your existing firmware. The second step is to build and flash the
-baseline debug firmware. This firmware has a band-unlocked region 1 and contains necessary 
-read/write/jump primitives on the PC/USB interface that allow the model to work with the radio.
+#### Why does this require an AI agent? 
+I'm not gatekeeping here, quite the opposite. Rather than provide custom software I believe it's better to provide the community with
+a *software factory*(kitchen) that allows everyone, regardless of skill level, to easily develop and utilize their own customizations.
+Honestly, the way things are going, this kitchen method could very well could be the future of small OSS projects.
 
-Included mod packages:
-- Software APRS decoder. Add APRS RX to any 878UV, no bluetooth module required.
-- Waterfall spectrum scope with tuning ability. See instructions below.
-- Knob scrolls the menus, like Up/Down. See instructions below.
-- KISS TNC over the USB cable: APRS clients, packet BBS, Winlink. Turn it on from the main menu. See instructions below.
+#### Getting started
+Once you've plugged this into an agent, the first step is to backup your existing firmware. The second step is to
+provide your agent a copy of the Anytone 4.00 firmware, then build and flash the baseline debug firmware. This firmware
+has a band-unlocked region 1 and extra functionality to allow the agent to work with the radio.
 
-Fun toys that run on your PC and drive the radio over the USB cable (baseline debug firmware, nothing else to flash):
-- `tools/scope.py` turns the radio into a poor man's spectrum analyser. Waterfall right in your terminal, full UHF in a few seconds a sweep. It's no SDR, but it's free.
-- `tools/txaudio.py` transmits a WAV file or text-to-speech straight from your PC using only the data cable.
+You can then ask the agent to apply the modifications included in this package, or start developing your own.
+
+PS: The documentation below SHOULD be sufficient to modify, patch, and flash custom firmware manually.
+It's a bit of a slog but it's entirely doable.
 
 ## LLM generated text below
 
 
-**Agents:** read `OVERVIEW.md` first and keep it up to date as you work; it has the rules.
+**Agents:** start with `CLAUDE.md` (also `AGENTS.md`): bootstrap order, house rules. Then `OVERVIEW.md`, and keep it up to date as you work; it has the rules.
 
 Tools for reverse engineering and modifying the firmware of the AnyTone AT-D878UV (and D878UVII)
 DMR/analog handhelds, from Linux:
@@ -55,27 +56,49 @@ firmware (hardware, tasks, RF, DMR chip protocol), written for AI coding agents 
 ## Requirements
 
 - Linux, Python 3.10+, `curl`, `clang` (any recent version; compiles mods); `pdftotext` (poppler-utils) for the reference docs.
-- **Ghidra 12.1.x** (`GHIDRA_INSTALL_DIR`, default `~/opt/ghidra_12.1.4_PUBLIC`) with a JDK it accepts.
-- Optional: the GhidraMCP extension (LaurieWired, 2.x) if you want Ghidra as an MCP server for an
-  AI assistant (`.mcp.json` is local; the harness itself doesn't need it).
+- The stock firmware package (AnyTone D878UV V4.00, 2025-07-25), which you supply yourself: see `firmware/README.md`.
 - For radio work: the AnyTone USB programming cable, and access to the serial device (usually
   membership in the `dialout` group).
+- For reverse engineering only: **Ghidra 12.1.x** (release zip from
+  github.com/NationalSecurityAgency/ghidra, unzipped to `~/opt/ghidra_12.1.4_PUBLIC` or anywhere
+  with `GHIDRA_INSTALL_DIR` pointing at it) and a **JDK 21**. Building mods, flashing and live
+  debugging don't need Ghidra.
+- Optional: the GhidraMCP extension (LaurieWired, 2.x) if you want Ghidra as an MCP server for an
+  AI assistant (`.mcp.json` is local; the harness itself doesn't need it).
 
 ## Setup
 
+Build, flash and debug (no Ghidra):
+
+```sh
+scripts/setup_venv.sh                      # .venv: capstone, keystone, unicorn, pyserial
+scripts/get_firmware.py ~/Downloads/D878UV*.zip   # -> firmware/, hash-checked
+.venv/bin/python -I patches/mkpatch_bandunlock.py uv   # baseline, step 1: band unlock
+.venv/bin/python -I patches/mkpatch_debug.py           # baseline, step 2: debug channel
+.venv/bin/python -I patches/modbuild.py tnc scope knobmenu selfflash   # baseline + mods
+scripts/selftest.sh                        # rebuilds everything to pinned hashes; ALL PASSED
+```
+
+Reverse engineering, on top of that:
+
 ```sh
 export GHIDRA_INSTALL_DIR=~/opt/ghidra_12.1.4_PUBLIC
-scripts/setup_venv.sh                      # .venv: capstone, keystone, unicorn, pyserial, pyghidra
-. .venv/bin/activate
-scripts/get_firmware.py ~/Downloads/D878UV*.zip   # -> firmware/, hash-checked
+scripts/setup_venv.sh                      # again: adds pyghidra from your Ghidra install
 scripts/fetch_refs.sh                      # public datasheets -> docs/ref/ (optional, recommended)
 scripts/bootstrap.sh                       # -> work/ghidra, fully annotated (~4 min)
                                            # (or: scripts/project_pack.sh import <shared .gzf>)
 scripts/ghidractl start                    # harness API on 127.0.0.1:8081
-scripts/selftest.sh                        # should end with ALL PASSED
+scripts/selftest.sh                        # now also checks the API
 ```
 
+Ghidra refuses project paths with a directory starting with `.` (e.g. a clone under `~/.cache`):
+keep the checkout, or the project directory you pass to `bootstrap.sh`, on a plain path.
+
 The expected firmware files and hashes are listed in `firmware/README.md` and `tools/hcfg.py`.
+
+**Getting a radio onto the harness** (once): back up the NAND first (`tools/radio.py dump`, see
+Radio safety), then flash a build that includes `selfflash` in bootloader mode: `tools/flash.py
+out/<build>` asks you to power on holding PTT + PF3. From then on every flash is buttonless.
 
 ## Everyday use
 
