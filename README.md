@@ -231,3 +231,9 @@ scripts/         setup_venv, get_firmware, fetch_refs, bootstrap, ghidractl/ghid
 tools/           Python CLIs (hcfg.py = config, gh.py = API client, radio.py = radio I/O)
 firmware/  work/  out/  vendor/   local only (git-ignored)
 ```
+
+## License
+
+MIT (`LICENSE`), Copyright (c) 2026 MadCamel. It covers this repository's code, annotations and
+docs. It does not cover the AnyTone firmware (never included) or the third-party references
+`scripts/fetch_refs.sh` downloads into `docs/ref/`, which keep their own licenses.
