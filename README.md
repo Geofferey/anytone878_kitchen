@@ -15,6 +15,7 @@ read/write/jump primitives on the PC/USB interface that allow the model to work 
 Included mod packages:
 - Software APRS decoder. Add APRS RX to any 878UV, no bluetooth module required.
 - Waterfall spectrum scope with tuning ability. See instructions below.
+- Knob scrolls the menus, like Up/Down. See instructions below.
 
 Fun toys that run on your PC and drive the radio over the USB cable (baseline debug firmware, nothing else to flash):
 - `tools/scope.py` turns the radio into a poor man's spectrum analyser. Waterfall right in your terminal, full UHF in a few seconds a sweep. It's no SDR, but it's free.
@@ -112,6 +113,14 @@ From the standby screen press that key. You get a waterfall of whichever band yo
 - PTT kicks you out of the scope and transmits as normal on your usual frequency.
 
 Leave without tuning and the radio is exactly as you left it. A row takes about 0.7 s at the default x2 speed and about 1.4 s at x1 full resolution (estimated: ~9 ms per measurement on average, about 2.3x faster than before). While open, the scope switches the chip's AGC to its fast DMR setting and reads each channel early, waiting longer only when a reading might be a weak signal still rising; weak signals now read about 8 dB more accurately than before. This receiver can only measure one 25 kHz channel at a time, so it's never going to be an SDR. `patches/mods/scope/regprobe/` is the kit that found the AGC setting; re-run it on another radio if the scope looks off there.
+
+## Knob scrolls menus
+
+Build the `knobmenu` mod into your image (`patches/modbuild.py aprs_rx scope knobmenu`; it combines with
+every other mod) and flash it. Then the channel knob scrolls the menu and the quick pick lists like Up/Down:
+clockwise moves down, counter-clockwise moves up. Everywhere else the knob does what it
+always did (channel/VFO steps in standby, cursor in the scope). Nothing to set up on the radio. To flip the direction,
+swap `KEY_DOWN`/`KEY_UP` in `patches/mods/knobmenu/knobmenu.c`.
 
 ## Working together
 
