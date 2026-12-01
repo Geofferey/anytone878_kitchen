@@ -13,9 +13,9 @@
 ### Hey folks.
 An actual human here, writing this with my fleshy phalanges. There are too many LLM-generated project summaries out there, and frankly it's a bit rude to expect humans to ingest so much flavourless "documentation".
 
-* **What it is:** A complete reverse-engineering map, toolchain, and flashing harness for the AT-D878UV, formatted specifically so an AI agent can read it and safely modify the radio's firmware.
-* **Why you don't need to know C or Ghidra:** The hard reverse-engineering work is already done and documented inside this repo. You just tell the AI what you want your radio to do, and it writes the assembly/C hooks, patches your stock firmware, and flashes it over the standard programming cable.
-* **Why do it this way?** Instead of giving you one rigid custom firmware, this is a **firmware factory**. You can mix and match the ready-to-cook mods below, or ask the AI to build a completely custom feature just for your workflow.
+* This is a complete reverse-engineering map, toolchain, and flashing harness for the AT-D878UV, formatted specifically so an AI agent can read it and safely modify the radio's firmware.
+* Instead of giving you one rigid custom firmware, this is a **firmware factory**. You can mix and match the ready-to-cook mods below, or ask the AI to build a completely custom feature just for your workflow.
+* No programming knowledge required!
 
 ---
 
