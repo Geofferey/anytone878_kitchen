@@ -15,7 +15,9 @@
 *.cdd
 
 # Third-party reference material (copyrighted datasheets, vendor sources): scripts/fetch_refs.sh
-/docs/ref/
+/docs/ref/*
+# ...except our own write-up of the SCT3258 protocol (committed)
+!/docs/ref/SCT3258/
 
 # Local environment
 /.venv/
