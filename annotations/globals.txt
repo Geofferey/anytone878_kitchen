@@ -173,3 +173,57 @@
 20000984 menu_icon_shift        u8     # top-menu icon index +1 for IDs >= 8 when set (renderer FUN_08035114)
 20000960 lcd_round_flags        u8     # corner-rounding flags for lcd_fill_rect_rounded (icon row draw)
 20001328 OSTime                 u32    # uC/OS tick counter (5 ms), 0 at boot
+2000FA54 g_sct_enc_enabled      u8     # active encryption on = algo byte & 1
+2000FA55 g_sct_active_key_rec   u8[34] # {id, algo, key[32]} active encryption key record (sct_param_set op1 id 0x1e)
+20004F9C g_cur_aes_key_rec      u8[33] # cached AES key record for selected id
+20004FDC g_cur_arc4_key_rec     u8[33] # cached ARC4 key record for selected id
+2000501C g_aes_key_bitmap       u8[32] # which AES key ids are defined (NAND 0x24c8000)
+2000503C g_arc4_key_bitmap      u8[32] # which ARC4 key ids are defined
+20001158 g_sct_enc_iv           u32    # rotating 4-byte IV, ticked by tmr_10ms_soft_timers (AnyTone 3.03 'variable IV')
+2000145A g_aes_sbox16           u16[256] # AES S-box as u16 table in .data (nibble-indexed lookup)
+20012F60 g_chand_frame          u8     # CHAN_D frame staging: [len][3x{7B+tag}]...
+200012CC g_chand_frame_len      u8     # 0x1B enc on / 0x24 off
+2000041C g_aes_prov_flags       u16    # AES key provisioning enabled
+20000426 g_arc4_prov_flags      u16    # ARC4 key provisioning enabled
+20000420 g_aes_key_sel          u16    # selected AES key id (bit15 = algo variant 0x1B)
+20000422 g_arc4_key_sel         u16    # selected ARC4 key id (bit15 variant)
+2000505C g_side_key_a           u8[6]  # side-A {id,key[5]} (dual-watch key cache)
+2000506C g_side_key_b           u8[6]  # side-B {id,key[5]}
+080DE5E2 g_enc_iv_default       u8[16] # fixed IV block 12345678 b451463a 41d78991 a49a6402 - legacy '12345678' fixed IV extended; loaded by sct_enc_ctx_clear
+20001154 g_sct_enc_iv_step      u32    # increments per 10ms while g_keypress_hold active; g_sct_enc_iv += step (triangular counter, predictable)
+20000908 g_keypress_hold        u32    # set by keypad_scan on key press (1200ms etc), counts down per 10ms; gates the IV stepper - IV only moves after user key presses
+20014B8B g_rc4_s                u8[256] # RC4 KSA state (rc4_ksa)
+20014A82 g_aes_chain_buf        u8[144] # chained AES blocks feeding CHAN_D blob
+20014CE8 g_aes_schedule         u8[240] # AES round-key schedule (aes_key_expand output)
+200149E7 g_rc4_keystream        u8[128] # RC4 PRGA keystream blocks
+20012FB5 g_enc_key_iv_seed      u8[9]  # ARC4 seed = key[5]||IV[4] (rc4 key||IV form)
+2000124B sct_data_ring_rd       u8     # sct_data_ring read index (0..9)
+2000124C sct_data_ring_wr       u8     # sct_data_ring write index (0..9)
+2000124D sct_data_ctl           u8     # bit5 pop-enable for sct_data_ring
+20012C2C sct_data_ring          u8[290] # 10 x 0x1d far-end data-frame slot ring (rd/wr 0x2000124b/4c)
+2000F657 sct_data_latched       u8[29] # far-end 0x77 'C' data-frame staging; 0x77 handler copies data[3]+2 bytes - OOB write past it
+20001218 dmr_data_rx_len        u16    # total reassembled length; guard <0x14b in sct_data_reasm_copy
+2000121A dmr_data_tx_len        u16    # outbound data length, set by dmr_data_tx_load
+20001258 dmr_data_blocks        u8     # blocks remaining; OTA-set = param[8]&0x7f; decremented per block
+20001259 dmr_data_blocks_init   u8     # snapshot of dmr_data_blocks at header; stride = init - remaining
+2000125A dmr_data_off           u8     # bytes consumed so far in current block run
+200012D0 sct_crypt_mode         u8     # 0 none, 1 ARC4, 4 AES-128, 5 AES-256; set from OTA advert byte &7
+200012D3 sct_crypt_key_id       u8     # configured key id that must match an advert when follow is off
+200012D4 sct_crypt_follow       u8     # nonzero => advertised key id accepted with NO comparison
+200012D5 sct_crypt_mismatch     u8     # set when an advert key id was rejected
+200012D6 sct_crypt_key_active   u8     # key id actually loaded into the chip
+200149DE arc4_key_staging       u8[9]  # 5B key from keytab + 4B OTA seed; ends exactly at g_rc4_keystream
+20011F18 arc4_keytab            u8[1792] # 256 x 7B; arc4_keytab_get_key(id)=base+(id-1)*7, id raw from OTA advert, unchecked
+2000FD18 aes_keytab             u8[8704] # 256 x 0x22B; aes_keytab_get_key(id,dst,mode) copies 16/24/32B
+20012934 dmr_data_rx_buf        u8[330] # reassembled inbound data (0x14a), verified by dmr_data_rx_verify
+20012A7E dmr_data_tx_buf        u8[330] # outbound data; dmr_data_tx_load bounds len vs 0x14a-off
+20001279 sct_short_msg_total    u8     # VULN-5: peer-chosen block count (frame[10]&0x7f), stride multiplier
+2000127A sct_short_msg_left     u8     # blocks left, -1 per received continuation block
+2000127B sct_short_msg_len      u8     # peer-chosen payload length (<=0x1f)
+2000127C sct_short_msg_armed    u8     # 1 => short-message reassembly active (set by sct_data_short_hdr_parse)
+2000127D sct_short_msg_rem      u8     # (blk*total-len-4) mod 256 -- the VULN-5 truncated guard
+20012D4E dmr_short_rx_buf       u8[61] # short-message staging; VULN-5 write walk reaches +0xB58
+20001227 sct_data_session_state u8     # active data-session state; 0 = none. Set by dmr_rx_event_sm / FUN_0808fe34, cleared by dmr_state_clear. Gates the VULN-5 copier path
+20001278 sct_data_frame_state   u8     # = frame[0] bit7 + 1, peer-chosen per frame; copier runs when it != sct_data_session_state
+2000FA1F dmr_own_id_be24        u8[3]  # this radio's DMR ID, big-endian 24-bit; sct_data_id_match type 3 requires an exact match
+20012650 sct_short_msg_flags    u32    # bit30 set/cleared around each block copy and at short-message completion (in-flight/notify latch); RMW, not a pointer
