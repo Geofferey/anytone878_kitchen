@@ -1,0 +1,57 @@
+//-Field Name					-|-	  Field -|-Packet-|-Control-|-Response-|-Descriptions 
+//											Identifier  Type	  Field		Field
+//																		  Length	Length
+//																		 (Bytes)	(Bytes)
+//
+SPEECH_SAMPLES			0x00		2		Varies		Varies			Speech samples
+CHAN_D									0x01		1		Varies		Varies			Compressed speech data to be decoded for current decoder
+VOCODER_CMODE			0x02	0, 1,2		2				2				CMODE flags for current vocoder
+CHAN_NUM_SAMPLE			0x03		1			2				2				Number of samples to generate for current decoder frame
+CHAN_D4								0x04		1		Varies		Varies			Compressed speech data with four bit soft decision error
+VOCODE_TONE					0x08		1,2		3				2				Force current encoder/decoder to  generate tone frames
+VOCOER_SEL						0x10	0, 1,2		2				2				Vocoder Selection
+RATE_SEL							0x11	0,1,2		2				2				Rate Selection
+VOCODER_INI						0x12		0			2				2				Vocoder initialization
+VOCOEDR_CFG					0x13		0			2				2				Vocoder configuration
+CHIP_RESET						0x14		0			1				2				Chip reset
+CHIP_LOWPWR					0x15		0			1				2				Set chip to low power mode
+PARITY_ENABLE					0x16		0			2				2				Enable parity check
+ACK_MESSAGE					0x17		0			2				0				Message error report
+WORK_MODE						0x18		0			4				2				Set up 3252 work mode
+CARRIER_READY				0x19		0			2				2				Carrier Ready Message
+PROCESS_MODE				0x20		0			2				2				Process Mode
+NEW_EVENT						0x21		0			2				2				New event indication
+DEMOD_GAIN						0x22		0 			2 				2 				Demod Gain
+Q_PRO_STR							0x30		0			1			Varies			Query for product code
+Q_HW_VER							0x31		0			1			Varies			Query for hardware version
+Q_SW_VER							0x32		0			1			Varies			Query for software version
+DPMR_CCH							0x40		3			11			2				72-bit CCH
+DPMR_TCH							0x41		3			10			2				72-bit TCH
+DPMR_CCH_UE					0x44		3			8				2				41-bit un-encoded CCH
+DPMR_TCH_UE					0x45		3			7				2				41-bit unencoded TCH
+DPMR_HI								0x48		3			16			2				120-bit HI (header information)
+DPMR_HI_UE						0x49		3			10			2				72-bit un-encoded HI
+DPMR_END							0x4A		3			6				2				72-bit END (end information)
+DPMR_END_UE					0x4B		3			4				2				17-bit un-encoded END
+DPMR_FS1							0x4C		3			7				2				48-bit of FS1
+DPMR_FS2							0x4D		3			4				2				24-bit of FS2
+DPMR_FS3							0x4E		3			4				2				24-bit of FS3
+DPMR_FS4							0x4F		3			7				2				48-bit of FS4
+DPMR_CALLED_ID_BIN		0x50		3			4				2				24-bit called ID in binary
+DPMR_OWN_ID_BIN			0x51		3			4				2				24-bit own ID in binary
+DPMR_CALLED_ID_BCD	0x52		3			8				2				7 digit called ID in BCD
+DPMR_OWN_ID_BCD			0x53		3			8				2				7 digit own ID in BCD
+DPMR_M_F							0x54		3			2				2				3-bit communication mode and 4-bit communication format
+DPMR_SLD							0x56		3			4				2				18-bit slow data
+DPMR_HT_CI						0x57		3			3				2				4-bit header type and 11-bit call information
+DPMR_ET_ARQ_WAIT		0x59		3			2				2				2-bit end type, 2-bit ARQ and 4 bit WAIT
+DPMR_STAT							0x5B		3			2				2				5-bit Status message
+DPMR_CC								0x5C		3			4				2				24-bit of color code (Di-bit)
+DPMR_SEND_SF					0x5F		3			1				2				Send super frame command. Upon receiving this command, 3252 assemble a super frame and send to the far end
+DPMR_SEND_HEADER		0x60		3			1				2				Send header frame command. Upon receiving this command, 3252 assemble a header frame and send to the far end
+DPMR_SEND_END				0x61		3			1				2				Send end frame command. Upon receiving this command, 3252 assemble a end frame and send to the far end
+DPMR_SEND_STOP			0x62		3			1				2				Stop the super frame 
+PROGRAM_INSTRUCT		0x80		4			Varies		2				Starting address
+PROGRAM_DATA				0x81		4			Varies		2				Length of the code
+PROGRAM_START				0x82		4			4				0				The length of the filed is given by PROGRAM_LENGTH
+PROGRAM_MEMCFG			0x83		4			6				2	

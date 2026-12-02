@@ -1,0 +1,35 @@
+//Verison=2.2
+//Example,Don't Delete flowing text!
+//Button NIMI // Generator NIMI 
+//Button NIMI 100 // Generator NIMI and Delay 100ms, 100 not is nessary
+//Button INT0 // Generator INT0 and Delay 200ms
+//Button RESETAMBE3000
+//Button RESET3252
+//Send 1 command, Receive 2 response with one is not verify.
+//Command ID: CARRIER_LOST // necessary!
+//Summary  // not essential, 
+//Send command: 61 00 02 00 19 00 // necessary!
+//Pause=300 // not essential, unit: ms; Pause 300ms after Send command
+//Timeout=100 // not essential, unit: ms; if not receive '84 A9 61 ...' in 100ms after send command, Timeout error will happen!
+//*Receive Data: 61 00 02 51 19 00 // not essential, receive but not verify
+//Receive Data: 61 00 02 51 19 20 // not essential, receive and verify 
+//.Set x = AA B0  -- Define var x ; Added in ver2.2
+// ... 61 00 02 00 19 {x}   --- use the defined var, The {x} will be replaced with AA B0 
+//
+
+
+Command ID:	WM-STEP3-54
+Send	Command: 84 A9 61 00 02 40 6C 40
+Receive	Data:84 A9 61 00 02 40 17 00
+// Mute VCO output
+Command ID:	WM-STEP3-55
+Send	Command: 84 A9 61 00 02 40 6F 40
+Receive	Data:84 A9 61 00 02 40 17 00
+// Set unit gain for HPL
+Command ID:	WM-STEP3-53
+Send	Command: 84 A9 61 00 02 40 6B 40
+Receive	Data:84 A9 61 00 02 40 17 00
+// Mute HPR
+Command ID:	WM-STEP3-52
+Send	Command: 84 A9 61 00 02 40 68 39
+Receive	Data:84 A9 61 00 02 40 17 00

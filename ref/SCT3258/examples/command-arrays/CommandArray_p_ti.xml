@@ -1,0 +1,678 @@
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:Array SOAP-ENC:arrayType="a1:CommandInfo[48]" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<item href="#ref-3"/>
+<item href="#ref-4"/>
+<item href="#ref-5"/>
+<item href="#ref-6"/>
+<item href="#ref-7"/>
+<item href="#ref-8"/>
+<item href="#ref-9"/>
+<item href="#ref-10"/>
+<item href="#ref-11"/>
+<item href="#ref-12"/>
+<item href="#ref-13"/>
+<item href="#ref-14"/>
+<item href="#ref-15"/>
+<item href="#ref-16"/>
+<item href="#ref-17"/>
+<item href="#ref-18"/>
+<item href="#ref-19"/>
+<item href="#ref-20"/>
+<item href="#ref-21"/>
+<item href="#ref-22"/>
+<item href="#ref-23"/>
+<item href="#ref-24"/>
+<item href="#ref-25"/>
+<item href="#ref-26"/>
+<item href="#ref-27"/>
+<item href="#ref-28"/>
+<item href="#ref-29"/>
+<item href="#ref-30"/>
+<item href="#ref-31"/>
+<item href="#ref-32"/>
+<item href="#ref-33"/>
+<item href="#ref-34"/>
+<item href="#ref-35"/>
+<item href="#ref-36"/>
+<item href="#ref-37"/>
+<item href="#ref-38"/>
+<item href="#ref-39"/>
+<item href="#ref-40"/>
+<item href="#ref-41"/>
+<item href="#ref-42"/>
+<item href="#ref-43"/>
+<item href="#ref-44"/>
+<item href="#ref-45"/>
+<item href="#ref-46"/>
+<item href="#ref-47"/>
+<item href="#ref-48"/>
+<item href="#ref-49"/>
+<item href="#ref-50"/>
+</SOAP-ENC:Array>
+<a1:CommandInfo id="ref-3" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-51">TI_SPK_GAIN_6DB</_commandID>
+<_writeCommand href="#ref-52"/>
+<_readCommand href="#ref-53"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-4" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-54">TI_SPK_GAIN_0DB</_commandID>
+<_writeCommand href="#ref-55"/>
+<_readCommand href="#ref-56"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-5" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-57">TI_MOD_GAIN_6DB</_commandID>
+<_writeCommand href="#ref-58"/>
+<_readCommand href="#ref-59"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-6" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-60">TI_MOD_L_GAIN</_commandID>
+<_writeCommand href="#ref-61"/>
+<_readCommand href="#ref-62"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-7" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-63">TI_ROUTE_L2R</_commandID>
+<_writeCommand href="#ref-64"/>
+<_readCommand href="#ref-65"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-8" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-66">TI_UP_HPR</_commandID>
+<_writeCommand href="#ref-67"/>
+<_readCommand href="#ref-68"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-9" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-69">TI_MOD_GAIN_0DB</_commandID>
+<_writeCommand href="#ref-70"/>
+<_readCommand href="#ref-71"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-10" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-72">TI_MOD_GAIN_M3DB</_commandID>
+<_writeCommand href="#ref-73"/>
+<_readCommand href="#ref-74"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-11" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-75">TI_AGC_EN</_commandID>
+<_writeCommand href="#ref-76"/>
+<_readCommand href="#ref-77"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-12" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-78">TI_AGC_DIS</_commandID>
+<_writeCommand href="#ref-79"/>
+<_readCommand href="#ref-80"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-13" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-81">TI_ADC_DAC_LOOP</_commandID>
+<_writeCommand href="#ref-82"/>
+<_readCommand href="#ref-83"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-14" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-84">TI_ADC_DAC_NOLOOP</_commandID>
+<_writeCommand href="#ref-85"/>
+<_readCommand href="#ref-86"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-15" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-87">TI_MICGAIN_RIGHT</_commandID>
+<_writeCommand href="#ref-88"/>
+<_readCommand href="#ref-89"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-16" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-90">TI_ADC_GAIN</_commandID>
+<_writeCommand href="#ref-91"/>
+<_readCommand href="#ref-92"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-17" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-93">TI_AD_DA_DOWN</_commandID>
+<_writeCommand href="#ref-94"/>
+<_readCommand href="#ref-95"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-18" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-96">TI_AD_DA_UP</_commandID>
+<_writeCommand href="#ref-97"/>
+<_readCommand href="#ref-98"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-19" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-99">TI_ANALOG_DOWN</_commandID>
+<_writeCommand href="#ref-100"/>
+<_readCommand href="#ref-101"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-20" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-102">TI_ANALOG_UP</_commandID>
+<_writeCommand href="#ref-103"/>
+<_readCommand href="#ref-104"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-21" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-105">TI_TEST</_commandID>
+<_writeCommand href="#ref-106"/>
+<_readCommand href="#ref-107"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-22" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-108">TI_POWERDOWN</_commandID>
+<_writeCommand href="#ref-109"/>
+<_readCommand href="#ref-110"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-23" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-111">TI_POWERUP</_commandID>
+<_writeCommand href="#ref-112"/>
+<_readCommand href="#ref-113"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-24" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-114">TI_POWERUP2</_commandID>
+<_writeCommand href="#ref-115"/>
+<_readCommand href="#ref-116"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-25" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-117">GAIN3</_commandID>
+<_writeCommand href="#ref-118"/>
+<_readCommand href="#ref-119"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-26" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-120">GAIN4</_commandID>
+<_writeCommand href="#ref-121"/>
+<_readCommand href="#ref-122"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-27" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-123">GAIN5</_commandID>
+<_writeCommand href="#ref-124"/>
+<_readCommand href="#ref-125"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-28" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-126">GAIN6</_commandID>
+<_writeCommand href="#ref-127"/>
+<_readCommand href="#ref-128"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-29" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-129">TI_TONE_CONFIG</_commandID>
+<_writeCommand href="#ref-130"/>
+<_readCommand href="#ref-131"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-30" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-132">TI_TONE_START</_commandID>
+<_writeCommand href="#ref-133"/>
+<_readCommand href="#ref-134"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-31" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-135">TI_TONE_END</_commandID>
+<_writeCommand href="#ref-136"/>
+<_readCommand href="#ref-137"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-32" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-138">TI_29M_OFF</_commandID>
+<_writeCommand href="#ref-139"/>
+<_readCommand href="#ref-140"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-33" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-141">TI_29M_ON</_commandID>
+<_writeCommand href="#ref-142"/>
+<_readCommand href="#ref-143"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-34" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-144">TI_REF_FORCE_DOWN</_commandID>
+<_writeCommand href="#ref-145"/>
+<_readCommand href="#ref-146"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-35" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-147">TI_REF_UP</_commandID>
+<_writeCommand href="#ref-148"/>
+<_readCommand href="#ref-149"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-36" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-150">TI_ANALOG_LOOP</_commandID>
+<_writeCommand href="#ref-151"/>
+<_readCommand href="#ref-152"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-37" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-153">TI_ANALOG_NOLOOP</_commandID>
+<_writeCommand href="#ref-154"/>
+<_readCommand href="#ref-155"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-38" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-156">TI_AD_DIV_DOWN</_commandID>
+<_writeCommand href="#ref-157"/>
+<_readCommand href="#ref-158"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-39" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-159">TI_AD_DIV_UP</_commandID>
+<_writeCommand href="#ref-160"/>
+<_readCommand href="#ref-161"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-40" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-162">TI_DRIVER_DOWN</_commandID>
+<_writeCommand href="#ref-163"/>
+<_readCommand href="#ref-164"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-41" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-165">TI_DRIVER_UP</_commandID>
+<_writeCommand href="#ref-166"/>
+<_readCommand href="#ref-167"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-42" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-168">TI_BDIV_DOWN</_commandID>
+<_writeCommand href="#ref-169"/>
+<_readCommand href="#ref-170"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-43" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-171">TI_BDIV_UP</_commandID>
+<_writeCommand href="#ref-172"/>
+<_readCommand href="#ref-173"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-44" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-174">TI_DA_DIV_DOWN</_commandID>
+<_writeCommand href="#ref-175"/>
+<_readCommand href="#ref-176"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-45" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-177">TI_DA_DIV_UP</_commandID>
+<_writeCommand href="#ref-178"/>
+<_readCommand href="#ref-179"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-46" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-180">TI_REF_UP</_commandID>
+<_writeCommand href="#ref-181"/>
+<_readCommand href="#ref-182"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-47" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-183">TI_HPL_OFF</_commandID>
+<_writeCommand href="#ref-184"/>
+<_readCommand href="#ref-185"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-48" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-186">TI_HPL_ON</_commandID>
+<_writeCommand href="#ref-187"/>
+<_readCommand href="#ref-188"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-49" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-189">TI_MUTE_L</_commandID>
+<_writeCommand href="#ref-190"/>
+<_readCommand href="#ref-191"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<a1:CommandInfo id="ref-50" xmlns:a1="http://schemas.microsoft.com/clr/nsassem/SICOMM.Wangjunhua/SCT3252%2C%20Version%3D1.0.0.0%2C%20Culture%3Dneutral%2C%20PublicKeyToken%3Dnull">
+<_commandID id="ref-192">TI_UNMUTE_L</_commandID>
+<_writeCommand href="#ref-193"/>
+<_readCommand href="#ref-194"/>
+<_readCount>14</_readCount>
+</a1:CommandInfo>
+<SOAP-ENC:Array id="ref-52" xsi:type="SOAP-ENC:base64">YQAGQAABEAwAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-53" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-55" xsi:type="SOAP-ENC:base64">YQAGQAABEAAAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-56" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-58" xsi:type="SOAP-ENC:base64">YQAGQAABEwYAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-59" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-61" xsi:type="SOAP-ENC:base64">YQAGQAABEgAAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-62" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-64" xsi:type="SOAP-ENC:base64">YQAGQAABDhAAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-65" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-67" xsi:type="SOAP-ENC:base64">YQAGQAABCT8AAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-68" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-70" xsi:type="SOAP-ENC:base64">YQAGQAABEwAAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-71" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-73" xsi:type="SOAP-ENC:base64">YQAGQAABEzoAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-74" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-76" xsi:type="SOAP-ENC:base64">YQACQFbB</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-77" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-79" xsi:type="SOAP-ENC:base64">YQACQFYA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-80" xsi:type="SOAP-ENC:base64">YQACQBcA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-82" xsi:type="SOAP-ENC:base64">YQACQB0Q</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-83" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-85" xsi:type="SOAP-ENC:base64">YQACQB0A</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-86" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-88" xsi:type="SOAP-ENC:base64">YQAGQAABPCQAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-89" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-91" xsi:type="SOAP-ENC:base64">YQAGQAAAVB4AAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-92" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-94" xsi:type="SOAP-ENC:base64">YQAEQD8WUQA=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-95" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-97" xsi:type="SOAP-ENC:base64">YQAEQD/WUcA=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-98" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-100" xsi:type="SOAP-ENC:base64">YQAIQAABAqgBAAAA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-101" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-103" xsi:type="SOAP-ENC:base64">YQAIQAABAqEBCAAA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-104" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-106" xsi:type="SOAP-ENC:base64">YQAKQAABDQgSBgk/AAA=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-107" xsi:type="SOAP-ENC:base64">YQACQBcA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-109" xsi:type="SOAP-ENC:base64">YQASQB4IPxZRAAABewECqQEACQAAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-110" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-112" xsi:type="SOAP-ENC:base64">YQASQB6IP9ZRwAABewECoQEICSwAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-113" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-115" xsi:type="SOAP-ENC:base64">YQAGQAABCT8AAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-116" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-118" xsi:type="SOAP-ENC:base64">YQAIQAABEwAAAFQe</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-119" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-121" xsi:type="SOAP-ENC:base64">YQAIQAABEw8AAFQA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-122" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-124" xsi:type="SOAP-ENC:base64">YQAIQAABEQAAAFQe</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-125" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-127" xsi:type="SOAP-ENC:base64">YQAIQAABEQ8AAFQA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-128" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-130" xsi:type="SOAP-ENC:base64">YQASQDwZSBJJMEr5SwBMIU0hTntPow==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-131" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-133" xsi:type="SOAP-ENC:base64">YQACQEeA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-134" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-136" xsi:type="SOAP-ENC:base64">YQAEQDwIRwA=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-137" xsi:type="SOAP-ENC:base64">YQACQBcA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-139" xsi:type="SOAP-ENC:base64">YQAIQBkAGgQ0AAVR</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-140" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-142" xsi:type="SOAP-ENC:base64">YQAIQBkDGoQ0EAXR</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-143" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-145" xsi:type="SOAP-ENC:base64">YQAGQAABewEAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-146" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-148" xsi:type="SOAP-ENC:base64">YQAGQAABewUAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-149" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-151" xsi:type="SOAP-ENC:base64">YQAGQAABDwIAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-152" xsi:type="SOAP-ENC:base64">YQACQBcA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-154" xsi:type="SOAP-ENC:base64">YQAGQAABDwgAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-155" xsi:type="SOAP-ENC:base64">YQACQBcA</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-157" xsi:type="SOAP-ENC:base64">YQAEQBICEwQ=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-158" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-160" xsi:type="SOAP-ENC:base64">YQAEQBKCE4Q=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-161" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-163" xsi:type="SOAP-ENC:base64">YQAGQAABCQQAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-164" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-166" xsi:type="SOAP-ENC:base64">YQAGQAABCT8AAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-167" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-169" xsi:type="SOAP-ENC:base64">YQACQB4I</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-170" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-172" xsi:type="SOAP-ENC:base64">YQACQB6I</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-173" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-175" xsi:type="SOAP-ENC:base64">YQAEQAsCDAQ=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-176" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-178" xsi:type="SOAP-ENC:base64">YQAEQAuCDIQ=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-179" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-181" xsi:type="SOAP-ENC:base64">YQAGQAABewUAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-182" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-184" xsi:type="SOAP-ENC:base64">YQAGQAABCQwAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-185" xsi:type="SOAP-ENC:base64">hKlhAAJAFwA=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-187" xsi:type="SOAP-ENC:base64">YQAGQAABCSwAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-188" xsi:type="SOAP-ENC:base64"></SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-190" xsi:type="SOAP-ENC:base64">YQAGQAAAQAgAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-191" xsi:type="SOAP-ENC:base64">hKlhAAJAFwA=</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-193" xsi:type="SOAP-ENC:base64">YQAGQAAAQAAAAA==</SOAP-ENC:Array>
+<SOAP-ENC:Array id="ref-194" xsi:type="SOAP-ENC:base64">hKlhAAJAFwA=</SOAP-ENC:Array>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"></SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"> </SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"></SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"></SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"></SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"></SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
+<SOAP-ENV:Envelope xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:SOAP-ENC="http://schemas.xmlsoap.org/soap/encoding/" xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:clr="http://schemas.microsoft.com/soap/encoding/clr/1.0" SOAP-ENV:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
+<SOAP-ENV:Body>
+<SOAP-ENC:string id="ref-1"></SOAP-ENC:string>
+</SOAP-ENV:Body>
+</SOAP-ENV:Envelope>
