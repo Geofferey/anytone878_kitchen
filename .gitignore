@@ -9,6 +9,9 @@
 # out/: built images, RAM image, radio dumps (personal data: codeplug, contacts, serial number)
 /out/
 
+# Derived from the two stock images by tools/uviimap.py; regenerated in seconds, so not shared.
+/annotations/uvii_map.txt
+
 # Packed Ghidra projects contain the firmware image (scripts/project_pack.sh): never commit
 *.gzf
 *.CDD

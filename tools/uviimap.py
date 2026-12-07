@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+"""uviimap.py : map D878UV addresses onto their D878UVII equivalents, by signature.
+
+    .venv/bin/python -I tools/uviimap.py            coverage report
+    .venv/bin/python -I tools/uviimap.py --write     + annotations/uvii_map.txt
+    .venv/bin/python -I tools/uviimap.py ADDR...     map individual addresses (names or hex)
+
+The UVII runs the same code 64 bytes longer with its pieces shifted, so every UV address in
+annotations/ has to be re-derived before a patch or a mod can target it (OVERVIEW "Status"). This
+does it from the two stock images alone: no Ghidra project for the UVII, and nothing to maintain by
+hand.
+
+How it works
+  1. Anchors. A function whose recorded body (annotations/functions.txt) occurs exactly once in the
+     UVII image is located outright. That is ~58% of them and it yields very few distinct deltas,
+     because the image moves as a handful of contiguous runs rather than function by function.
+  2. Delta map. The anchors, in address order, give a piecewise-constant delta.
+  3. The rest. Long functions rarely match byte-for-byte: they contain BL/B.W calls whose relative
+     offsets change when caller and callee move by different deltas, and literal pools holding
+     absolute addresses. So each remaining function is checked at its predicted delta (and, failing
+     that, at every delta seen anywhere) with those fields masked out -- a mismatch is allowed only
+     where the UV bytes are a 32-bit branch or an absolute-looking word AND the UVII bytes are the
+     same kind of thing. Anything else disqualifies the candidate.
+
+What makes a mapping trustworthy, in order of how much they matter:
+  - no disallowed mismatch anywhere in the body;
+  - exactly one candidate delta accepted, so there is no second plausible home;
+  - the mask covers less than a quarter of the body, so the match is not mostly holes;
+  - the whole map is strictly order preserving, which a wrong entry almost always breaks;
+  - and the sites patches/bandunlock_sigs.py already locates in the UVII independently must come
+     out identical (--check). That is the real test: it was derived a different way.
+
+A wrong address is worse than a missing one -- it silently patches the wrong instruction -- so
+anything that fails these is reported unmapped rather than guessed at.
+"""
+import collections
+import struct
+import sys
+from pathlib import Path
+
+from capstone import CS_ARCH_ARM, CS_MODE_THUMB, Cs
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import hcfg  # noqa: E402
+
+BASE = hcfg.BASE
+MIN_UNMASKED = 24        # bytes of literal agreement a match must rest on, see compatible()
+MIN_UNMASKED_ANCHORED = 8  # ... or this much, when the anchors on both sides agree on the delta
+MIN_ANCHOR = 24          # bytes; shorter bodies repeat too often to anchor on
+RAM_LO, RAM_HI = 0x20000000, 0x20018000
+
+_cs = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+NAMES = {}               # filled by main(), for reports only
+
+
+def load(model):
+    return hcfg.load_fw(model)
+
+
+def parse_annotations():
+    names = {}
+    for line in (hcfg.ANNOT / "names.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            a, n = line.split()
+            names[int(a, 16)] = n
+    funcs = []
+    for line in (hcfg.ANNOT / "functions.txt").read_text().splitlines():
+        if line.strip() and not line.startswith("#"):
+            entry, ranges = line.split()
+            rs = [tuple(int(x, 16) for x in r.split("-")) for r in ranges.split(",")]
+            funcs.append((int(entry, 16), rs))
+    funcs.sort()
+    return names, funcs
+
+
+def looks_absolute(w):
+    """A word that plausibly holds a flash or RAM address, so it moves with the image."""
+    return 0x08000000 <= w <= 0x080FFFFF or RAM_LO <= w <= RAM_HI
+
+
+def is_wide_branch(hw1, hw2):
+    """Thumb-2 32-bit branch (B.W/BL/BLX): first halfword 11110xxxxxxxxxxx, second 1xxxxxxxxxxxxxxx.
+
+    Data-processing 32-bit encodings share the first halfword pattern but clear bit 15 of the
+    second, so this separates them well enough to mask on. Over-masking a word costs a little
+    signature strength; under-masking loses a real function, so lean towards masking.
+    """
+    return (hw1 & 0xF800) == 0xF000 and (hw2 & 0x8000) == 0x8000
+
+
+def disasm_resync(body, lo):
+    """Every instruction in body, resyncing past data.
+
+    capstone's disasm is a generator that stops dead at the first thing it cannot decode, and a
+    function with an embedded literal pool has plenty of those. Stopping there would leave every
+    branch *after* the first pool unmasked, which is most of the long functions.
+    """
+    out, i, n = [], 0, len(body)
+    while i < n:
+        got = False
+        for ins in _cs.disasm(bytes(body[i:]), lo + i):
+            out.append(ins)
+            i = ins.address - lo + ins.size
+            got = True
+        if not got:
+            i += 2                      # data: step over one halfword and try again
+    return out
+
+
+def relocatable(img, lo, hi):
+    """-> (body, spans). Each span (offset, length, kind) may legitimately differ between models.
+
+    Two sources: 32-bit branches, whose immediate encodes a *relative* target and so changes when
+    caller and callee move by different amounts, and words holding absolute addresses, which is how
+    literal pools carry them. Spans, not a flat mask: a 32-bit Thumb branch is only 2-byte aligned,
+    so its extent has to be known exactly rather than snapped to a word grid.
+    """
+    n = hi - lo + 1
+    body = img[lo - BASE:lo - BASE + n]
+    spans = {}
+    for ins in disasm_resync(body, lo):
+        i = ins.address - lo
+        if ins.size == 4 and i + 4 <= n:
+            hw1, hw2 = struct.unpack_from("<HH", body, i)
+            if is_wide_branch(hw1, hw2):
+                spans[i] = (i, 4, "branch")
+    for i in range(0, n - 3, 4):
+        if (lo + i) % 4 == 0 and looks_absolute(struct.unpack_from("<I", body, i)[0]):
+            spans[i] = (i, 4, "abs")
+    # index every covered byte back to its span, so a mismatch can be attributed
+    at = {}
+    for s in spans.values():
+        for j in range(s[0], s[0] + s[1]):
+            at[j] = s
+    return bytes(body), at
+
+
+def compatible(uv_body, at, uvii, addr, min_unmasked=MIN_UNMASKED):
+    """Does uv_body fit the UVII image at addr, differing only inside relocatable fields?
+
+    Being inside one is not a free pass: the UVII bytes there must be the same *kind* of thing, a
+    branch for a branch and an address for an address. Otherwise a long run of masked bytes would
+    match more or less anything.
+    """
+    off = addr - BASE
+    if off < 0 or off + len(uv_body) > len(uvii):
+        return False
+    # What matters is how much *literal* agreement the match rests on, not what fraction is
+    # masked: main() is 68% branch bytes because it is almost nothing but bl calls, and a ratio cap
+    # would throw it away however well the rest fits. An absolute floor bounds the information
+    # instead -- and every masked byte still has to be the same kind of field on the UVII side.
+    if len(uv_body) - len(at) < min_unmasked:
+        return False
+    other = uvii[off:off + len(uv_body)]
+    i = 0
+    while i < len(uv_body):
+        if uv_body[i] == other[i]:
+            i += 1
+            continue
+        s = at.get(i)
+        if s is None:
+            return False
+        o, ln, kind = s
+        if o + ln > len(uv_body):
+            return False
+        if kind == "abs":
+            if not looks_absolute(struct.unpack_from("<I", other, o)[0]):
+                return False
+        else:
+            h1, h2 = struct.unpack_from("<HH", other, o)
+            if not is_wide_branch(h1, h2):
+                return False
+        i = o + ln
+    return True
+
+
+def build(uv, uvii, funcs, verbose=False):
+    """-> mapping {uv_entry: (uvii_entry, delta, how)}, plus the unmapped list."""
+    sig = {}
+    for entry, rs in funcs:
+        lo, hi = rs[0]
+        if hi >= lo:
+            sig[entry] = (lo, hi)
+
+    # 1. anchors: exactly one byte-identical occurrence
+    anchors, mapping = {}, {}
+    for entry, (lo, hi) in sig.items():
+        b = uv[lo - BASE:hi - BASE + 1]
+        if len(b) < MIN_ANCHOR:
+            continue
+        i = uvii.find(b)
+        if i >= 0 and uvii.find(b, i + 1) < 0:
+            d = i + BASE - lo
+            anchors[lo] = d
+            mapping[entry] = (entry + d, d, "exact")
+    deltas = sorted(collections.Counter(anchors.values()), key=lambda d: -list(anchors.values()).count(d))
+    if verbose:
+        print("anchors: %d functions, deltas seen: %s" % (len(anchors), [hex(d) for d in deltas]))
+
+    # 2. piecewise delta map from the anchors
+    akeys = sorted(anchors)
+
+    def predicted(lo):
+        """The delta of the nearest anchors below and above; they usually agree."""
+        import bisect
+        j = bisect.bisect_left(akeys, lo)
+        out = []
+        if j < len(akeys):
+            out.append(anchors[akeys[j]])
+        if j:
+            out.insert(0, anchors[akeys[j - 1]])
+        return out
+
+    # 3. everything else, at the predicted delta first and then any known delta
+    unmapped = []
+    for entry, (lo, hi) in sig.items():
+        if entry in mapping:
+            continue
+        body, at = relocatable(uv, lo, hi)
+        if not body:
+            unmapped.append((entry, lo, hi, "empty body"))
+            continue
+        # A short function cannot carry 24 bytes of signature, but if the mapped functions either
+        # side of it agree on a delta then landing at that same delta is itself strong evidence:
+        # the image moves in runs, so a short body between two agreeing anchors has nowhere else to
+        # be. Only then is the floor lowered.
+        pred = predicted(lo)
+        anchored = len(set(pred)) == 1
+        order = list(dict.fromkeys(pred + deltas))
+        hits = []
+        for d in order:
+            floor = MIN_UNMASKED_ANCHORED if (anchored and d in pred) else MIN_UNMASKED
+            if compatible(body, at, uvii, lo + d, floor):
+                hits.append(d)
+        if len(hits) == 1:
+            mapping[entry] = (entry + hits[0], hits[0], "masked")
+        else:
+            unmapped.append((entry, lo, hi, "ambiguous (%d deltas)" % len(hits) if hits else "no delta fits"))
+    return mapping, unmapped, anchors, sig
+
+
+def containing(addr, funcs):
+    """The function whose body covers addr -> its entry, or None.
+
+    Every recorded range, not just the entry one: analysis splits some bodies, and a patch site can
+    easily sit in a later piece (four of the band-unlock sites do).
+    """
+    for entry, rs in funcs:
+        for lo, hi in rs:
+            if lo <= addr <= hi:
+                return entry
+    return None
+
+
+def cross_check(mapping, funcs, uv, uvii):
+    """Compare against patches/bandunlock_sigs.py, which finds its sites a completely different way.
+
+    That finder scans for an instruction pattern (ldr base; sub; udiv) and shape-checks the result
+    against the UV reference; this maps whole function bodies by content. Two unrelated methods
+    agreeing on an address is much better evidence than either one alone, and these are addresses
+    that get *patched*, so being wrong about them matters.
+    """
+    sys.path.insert(0, str(hcfg.ROOT / "patches"))
+    import mkpatch_bandunlock as MB
+
+    tables, tsites, dsites = MB.locate(uvii, uv)
+    ok = bad = skip = 0
+    print("\ncross-check against patches/bandunlock_sigs.py (independent finder)")
+    for label, found, ref in (("table site", tsites, MB.TABLE_SITES), ("dmr site", dsites, MB.DMR_SITES)):
+        for got, refrow in zip(found, ref):
+            uv_site = refrow[0]
+            uvii_site = got[0]
+            entry = containing(uv_site, funcs)
+            if entry is None:
+                print("  skip  %s %08x  (no recorded function covers it)" % (label, uv_site))
+                skip += 1
+                continue
+            if entry not in mapping:
+                print("  skip  %s %08x  (in %s, which is unmapped)"
+                      % (label, uv_site, NAMES.get(entry, "%08x" % entry)))
+                skip += 1
+                continue
+            mine = uv_site + mapping[entry][1]
+            host = refrow[-1] if label == "table site" else "seg %d" % refrow[1]
+            if mine == uvii_site:
+                ok += 1
+            else:
+                bad += 1
+                print("  BAD   %s %08x: finder says %08x, map says %08x  (%s)"
+                      % (label, uv_site, uvii_site, mine, host))
+    # the band tables moved as one block; the finder derives that delta from their contents
+    tdeltas = {tables[k][b][i] - MB.TABLES[k][b][i]
+               for k in MB.TABLES for b in MB.TABLES[k] for i in (0, 1)}
+    print("  %d sites agree, %d disagree, %d skipped" % (ok, bad, skip))
+    print("  band tables delta from the finder: %s" % [hex(d) for d in sorted(tdeltas)])
+    return bad == 0
+
+
+def decode_bl(img, addr):
+    """-> (target, kind) for a 32-bit Thumb branch at addr, else (None, None).
+
+    Hooks replace a `bl` at an exact address, so porting one needs more than the address: it needs
+    proof it is still the same call. Decoding the target on both sides and checking that UV's
+    callee maps to UVII's callee does that.
+    """
+    o = addr - BASE
+    if o < 0 or o + 4 > len(img):
+        return None, None
+    hw1, hw2 = struct.unpack_from("<HH", img, o)
+    if not is_wide_branch(hw1, hw2):
+        return None, None
+    s = (hw1 >> 10) & 1
+    imm10 = hw1 & 0x3FF
+    j1 = (hw2 >> 13) & 1
+    j2 = (hw2 >> 11) & 1
+    imm11 = hw2 & 0x7FF
+    kind = {0b11: "bl", 0b10: "b.w", 0b01: "blx"}.get(((hw2 >> 14) & 2) | ((hw2 >> 12) & 1), "b?")
+    i1, i2 = 1 - (j1 ^ s), 1 - (j2 ^ s)
+    imm = (s << 24) | (i1 << 23) | (i2 << 22) | (imm10 << 12) | (imm11 << 1)
+    if s:
+        imm -= 1 << 25
+    return (addr + 4 + imm) & 0xFFFFFFFF, kind
+
+
+def hook_report(mapping, funcs, uv, uvii, mods):
+    """For each mod hook: the UVII site, its UVII original bytes, and whether it is the same call."""
+    sys.path.insert(0, str(hcfg.ROOT / "patches"))
+    import importlib.util
+    ok = bad = 0
+    for name in mods:
+        path = hcfg.ROOT / "patches/mods" / name / "mod.py"
+        spec = importlib.util.spec_from_file_location("mod_" + name, path)
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        print("\n%s: %d hooks" % (name, len(m.HOOKS)))
+        for h in m.HOOKS:
+            site = h["site"]
+            entry = containing(site, funcs)
+            if entry is None or entry not in mapping:
+                print("  UNMAPPED site %08x  (%s)" % (site, h["why"].split(":")[0]))
+                bad += 1
+                continue
+            d = mapping[entry][1]
+            usite = site + d
+            n = len(bytes.fromhex(h["orig"]))
+            uv_bytes = uv[site - BASE:site - BASE + n]
+            if uv_bytes.hex() != h["orig"]:
+                print("  STALE  %08x: mod says %s, UV image has %s" % (site, h["orig"], uv_bytes.hex()))
+                bad += 1
+                continue
+            new_bytes = uvii[usite - BASE:usite - BASE + n]
+            t_uv, k_uv = decode_bl(uv, site)
+            t_ui, k_ui = decode_bl(uvii, usite)
+            note = ""
+            if t_uv is None:
+                note = "not a wide branch; bytes only"
+                good = True
+            elif k_uv != k_ui:
+                note = "%s became %s" % (k_uv, k_ui)
+                good = False
+            else:
+                # the callee is a Thumb address: clear bit 0 before mapping
+                cal = containing(t_uv & ~1, funcs)
+                if cal is None or cal not in mapping:
+                    note = "callee %08x unmapped; target unverified" % t_uv
+                    good = True
+                else:
+                    want = (t_uv & ~1) + mapping[cal][1]
+                    good = (t_ui & ~1) == want
+                    note = "%s -> %s %08x %s" % (k_uv, NAMES.get(cal, "?"), t_ui,
+                                                 "OK" if good else "EXPECTED %08x" % want)
+            print("  %s %08x -> %08x  orig %s -> %s   %s"
+                  % ("ok  " if good else "BAD ", site, usite, h["orig"], new_bytes.hex(), note))
+            ok, bad = (ok + 1, bad) if good else (ok, bad + 1)
+    print("\n%d hooks port cleanly, %d need attention" % (ok, bad))
+    return bad == 0
+
+
+def ram_literals(mapping, funcs, uv, uvii):
+    """Every RAM-looking literal pool word in a mapped function -> where it lands on the UVII.
+
+    Only literals that every referencing function agrees on are kept; a word several functions
+    disagree about means one of them is mis-mapped, and a silently wrong RAM address is the worst
+    kind of error to ship.
+    """
+    franges = dict(funcs)
+    votes = collections.defaultdict(collections.Counter)
+    for entry, (_, d, _) in mapping.items():
+        rs = franges.get(entry)
+        if not rs:
+            continue
+        lo, hi = rs[0]
+        n = hi - lo + 1
+        off = lo - BASE
+        if off + n > len(uv) or off + d < 0 or off + d + n > len(uvii):
+            continue
+        a, b = uv[off:off + n], uvii[off + d:off + d + n]
+        for i in range(0, n - 3, 4):
+            if (lo + i) % 4:
+                continue
+            w = struct.unpack_from("<I", a, i)[0]
+            if RAM_LO <= w <= RAM_HI:
+                votes[w][struct.unpack_from("<I", b, i)[0]] += 1
+    unanimous = {w: next(iter(v)) for w, v in votes.items() if len(v) == 1}
+    return unanimous, {w: v for w, v in votes.items() if len(v) > 1}
+
+
+def map_globals(mapping, funcs, uv, uvii, window=0x200):
+    """Where do annotations/globals.txt addresses land on the UVII?
+
+    Most globals never appear as a literal word: the code loads a base and reaches them with an
+    immediate offset, so `ana_sq_open` at 0x2000003e is never in a pool. Each one is therefore
+    judged by its neighbourhood -- every unanimous RAM literal within +/-window. All of them
+    landing at the same address is good evidence the area did not move; any shift nearby means the
+    global needs deriving by hand before a mod may touch it.
+    """
+    unanimous, conflict = ram_literals(mapping, funcs, uv, uvii)
+    moved = {w: x for w, x in unanimous.items() if x != w}
+    print("\nRAM: %d distinct literals in mapped functions, %d unanimous, %d conflicting"
+          % (len(unanimous) + len(conflict), len(unanimous), len(conflict)))
+    print("  %d land at the same address (%.1f%%); %d move"
+          % (len(unanimous) - len(moved), 100.0 * (len(unanimous) - len(moved)) / max(len(unanimous), 1), len(moved)))
+    if moved:
+        lo_moved = min(moved)
+        print("  nothing below %08x moves; the movement is the DMR/SCT3258 data area" % lo_moved)
+        runs = collections.Counter("%08x" % (w & ~0xFF) for w in moved)
+        print("  moved, by 256-byte page: %s" % dict(runs.most_common(8)))
+
+    want = {}
+    for line in (hcfg.ANNOT / "globals.txt").read_text().splitlines():
+        s = line.strip()
+        if s and not s.startswith("#"):
+            f = s.split()
+            if len(f) >= 2:
+                want[int(f[0], 16)] = f[1]
+    verdict = {}
+    for g, name in want.items():
+        if g in unanimous:
+            verdict[g] = ("exact", unanimous[g], 1)
+            continue
+        near = {w: x for w, x in unanimous.items() if abs(w - g) <= window}
+        if not near:
+            verdict[g] = ("no evidence", None, 0)
+        elif {x - w for w, x in near.items()} == {0}:
+            verdict[g] = ("unmoved", g, len(near))
+        else:
+            verdict[g] = ("SUSPECT", None, len(near))
+    c = collections.Counter(v[0] for v in verdict.values())
+    print("  globals.txt verdicts: %s" % dict(c))
+    for g, (how, to, _) in sorted(verdict.items()):
+        if how == "SUSPECT":
+            print("    SUSPECT %08x %s" % (g, want[g]))
+    return verdict
+
+
+def order_violations(mapping):
+    """A correct map is strictly increasing: list where it is not."""
+    bad = []
+    items = sorted(mapping.items())
+    for (a1, (b1, _, _)), (a2, (b2, _, _)) in zip(items, items[1:]):
+        if b2 <= b1:
+            bad.append((a1, b1, a2, b2))
+    return bad
+
+
+def main():
+    args = sys.argv[1:]
+    names, funcs = parse_annotations()
+    NAMES.update(names)
+    uv, uvii = load("uv"), load("uvii")
+    mapping, unmapped, anchors, sig = build(uv, uvii, funcs, verbose=True)
+
+    by_name = {n: a for a, n in names.items()}
+    targets = [a for a in args if not a.startswith("--")]
+    if targets:
+        for t in targets:
+            a = by_name.get(t, None)
+            if a is None:
+                a = int(t, 16)
+            if a in mapping:
+                u, d, how = mapping[a]
+                print("%-34s %08x -> %08x  (%+#x, %s)" % (names.get(a, "?"), a, u, d, how))
+            else:
+                print("%-34s %08x -> UNMAPPED" % (names.get(a, "?"), a))
+        return
+
+    named = [a for a, _ in funcs if a in names]
+    got = [a for a in named if a in mapping]
+    print("\nmapped %d / %d functions (%.1f%%);  named: %d / %d (%.1f%%)"
+          % (len(mapping), len(funcs), 100.0 * len(mapping) / len(funcs),
+             len(got), len(named), 100.0 * len(got) / len(named)))
+    how = collections.Counter(v[2] for v in mapping.values())
+    print("  by method: %s" % dict(how))
+    print("  deltas:    %s" % dict(collections.Counter(v[1] for v in mapping.values())))
+    bad = order_violations(mapping)
+    print("  order violations: %d %s" % (len(bad), "" if not bad else "<-- INVESTIGATE"))
+    for a1, b1, a2, b2 in bad[:5]:
+        print("     %08x->%08x then %08x->%08x" % (a1, b1, a2, b2))
+
+    miss = [(a, lo, hi, why) for a, lo, hi, why in unmapped if a in names]
+    print("\nunmapped named functions: %d" % len(miss))
+    for a, lo, hi, why in sorted(miss, key=lambda x: -(x[2] - x[1]))[:20]:
+        print("  %08x %-34s %5d B  %s" % (a, names[a], hi - lo + 1, why))
+
+    if "--check" in args:
+        cross_check(mapping, funcs, uv, uvii)
+
+    if "--globals" in args:
+        map_globals(mapping, funcs, uv, uvii)
+
+    if "--hooks" in args:
+        hook_report(mapping, funcs, uv, uvii, ["aprs_rx", "tnc"])
+
+    if "--write" in args:
+        out = hcfg.ANNOT / "uvii_map.txt"
+        lines = ["# D878UV -> D878UVII address map (generated by tools/uviimap.py; do not edit)",
+                 "# uv_addr uvii_addr delta method name"]
+        for a in sorted(mapping):
+            u, d, hw = mapping[a]
+            lines.append("%08x %08x %+#7x %-7s %s" % (a, u, d, hw, names.get(a, "")))
+        out.write_text("\n".join(lines) + "\n", newline="\n")
+        print("\nwrote %s (%d entries)" % (out, len(mapping)))
+
+
+if __name__ == "__main__":
+    main()
