@@ -11,6 +11,7 @@
 #   tools\build.ps1 bandunlock uvii      out/D878UVII_V4.00_bandunlock_r1/
 #   tools\build.ps1 baseline             band-unlock r1 + debug channel v2 (D878UV; the mod baseline)
 #   tools\build.ps1 mods aprs_rx scope   baseline + those mods -> out/D878UV_V4.00_base+aprs_rx+scope/
+#   tools\build.ps1 mods tnc -Model uvii the same for a D878UVII -> out/D878UVII_V4.00_base+tnc/
 #   tools\build.ps1 selftest             scripts/selftest.sh (rebuilds every patch to its pinned sha256)
 #   tools\build.ps1 firmware D:\dl.zip   scripts/get_firmware.py: hash-check a vendor package into firmware/
 #   tools\build.ps1 setup                prepare the environment, build nothing
@@ -32,6 +33,9 @@
 # scripts/setup_venv.sh to add pyghidra; see CLAUDE.md step 6.
 #
 # Options:
+#   -Model uv|uvii   which radio `baseline` and `mods` target (default uv). The UVII's patch
+#                    points, firmware symbols and RAM globals are derived from the UV ones by
+#                    tools/uviimap.py, so there is no second set of addresses to maintain
 #   -Distro <name>   which WSL distribution to build in (default: the first real one installed)
 #   -Setup           prepare the environment and stop (same as the `setup` command)
 #   -SkipSetup       assume the environment is ready and run the build alone (a fast rebuild)
@@ -48,6 +52,7 @@
 param(
 	[Parameter(Position = 0)][string]$Command,
 	[string]$Distro,
+	[string]$Model = 'uv',
 	[switch]$Setup,
 	[switch]$SkipSetup,
 	[switch]$Here,
@@ -174,6 +179,9 @@ how a radio stops working.
 	exit 2
 }
 if ($known -notcontains $Command) { Fail "no command '$Command'. They are: $($known -join ', ')" }
+if (-not $Model) { $Model = 'uv' }
+$Model = $Model.ToLower()
+if ($Model -notin @('uv', 'uvii')) { Fail "no model '$Model'. They are: uv, uvii" }
 if ($Command -eq 'debug') { $Command = 'baseline' }	# the baseline is band-unlock + the debug channel; one name for it
 
 $extra = @(if ($Rest) { $Rest } else { @() })
@@ -328,6 +336,7 @@ set -u
 ROOT="@@ROOT@@"
 CMD="@@CMD@@"
 MODEL="@@MODEL@@"
+MODEL="@@MODEL@@"
 ARGS="@@ARGS@@"
 DO_SETUP=@@DOSETUP@@
 DO_BUILD=@@DOBUILD@@
@@ -384,7 +393,7 @@ MARK=$(mktemp) || finish 1
 trap 'rm -f "$MARK"' EXIT
 
 say "AnyTone AT-D878UV firmware kitchen"
-note "doing:  $CMD${MODEL:+ $MODEL}${ARGS:+ $ARGS}"
+note "doing:  $CMD${ARGS:+ $ARGS}  (model $MODEL)"
 note "tree:   $ROOT"
 note "distro: $(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")"
 
@@ -479,10 +488,10 @@ fi
 # patches/modbuild.py asserts the dbg2 baseline by sha256 -- neither builds what it needs. Doing it here means
 # `mods scope` works on a tree that has never been built, and a stale baseline can never be silently reused.
 baseline() {
-	say "Band-unlock r1 (D878UV)"
-	"$PY" -I patches/mkpatch_bandunlock.py uv || return 1
-	say "Debug channel v2, on r1"
-	"$PY" -I patches/mkpatch_debug.py || return 1
+	say "Band-unlock r1 ($MODEL)"
+	"$PY" -I patches/mkpatch_bandunlock.py "$MODEL" || return 1
+	say "Debug channel v2, on r1 ($MODEL)"
+	"$PY" -I patches/mkpatch_debug.py "$MODEL" || return 1
 }
 
 case "$CMD" in
@@ -497,10 +506,11 @@ baseline)
 	;;
 mods)
 	baseline || finish $?
-	say "Mods: $ARGS"
+	say "Mods: $ARGS ($MODEL)"
+	[ "$MODEL" = uv ] || note "hook sites, firmware symbols and RAM globals via tools/uviimap.py"
 	echo
 	# shellcheck disable=SC2086
-	"$PY" -I patches/modbuild.py $ARGS || finish $?
+	"$PY" -I patches/modbuild.py --model "$MODEL" $ARGS || finish $?
 	;;
 selftest)
 	say "scripts/selftest.sh"
@@ -554,6 +564,7 @@ finish 0
 $bash = $bash.
 	Replace('@@ROOT@@', $WslRoot).
 	Replace('@@CMD@@', $Command).
+	Replace('@@MODEL@@', $Model).
 	Replace('@@MODEL@@', $model).
 	Replace('@@ARGS@@', ($extra -join ' ')).
 	Replace('@@DOSETUP@@', $(if ($doSetup) { '1' } else { '0' })).

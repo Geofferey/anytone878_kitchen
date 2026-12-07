@@ -5,7 +5,7 @@ v2 ("fast", patches/dbg_fast.c, linked into the dead FLASH option-byte block 0x0
 interrupt wakes the PC-link task as soon as a packet arrives (instead of every 10 ms), and debug
 commands are also served while the radio transmits. See docs/debug_channel.md.
 
-    .venv/bin/python -I patches/mkpatch_debug.py   (after patches/mkpatch_bandunlock.py uv)
+    .venv/bin/python -I patches/mkpatch_debug.py [uv|uvii]   (after mkpatch_bandunlock.py <model>)
 
 Hook: usb_pc_link_step's only `bl pc_cmd_dispatch` (0x08081186) becomes `bl dbg_hook`.
 dbg_hook looks at the request in 0x2000D5A8 (length u16 at 0x20001090). If byte1 is 'd' and byte0 is
@@ -41,10 +41,15 @@ import hcfg  # noqa: E402
 
 ROOT = hcfg.ROOT
 BASE = hcfg.BASE
+# Per model. The UVII's addresses are not listed: they are derived from the UV ones by
+# tools/uviimap.py (configure() below), because maintaining two sets by hand is how they drift.
+MODEL_IN_SHA = {"uv": "88bd6a332dfb14ecebc1d480ede44a91a4270a81cbd51121165ecfedfaa3a4d9",
+                "uvii": "5ef9415eb00660fd236e8da3bf3bd01b5719f43b33b8503a1a25ddd8e4cbb301"}
+MODEL = "uv"
 STOCK = hcfg.fw_path("uv")
 STOCK_SHA = hcfg.MODELS["uv"]["sha256"]["CDD"]
 IN = hcfg.OUT / "D878UV_V4.00_bandunlock_r1/D878UV_V4.00_bandunlock_r1.bin"
-IN_SHA = "88bd6a332dfb14ecebc1d480ede44a91a4270a81cbd51121165ecfedfaa3a4d9"
+IN_SHA = MODEL_IN_SHA["uv"]
 OUT = hcfg.OUT / "D878UV_V4.00_bandunlock_r1_dbg2"
 STEM = "D878UV_V4.00_20250725"
 BINNAME = "D878UV_V4.00_bandunlock_r1_dbg2.bin"
@@ -69,7 +74,53 @@ REPLY = 0x0807CFB2              # FUN_0807CFB2(len): usb_cdc_tx(handle, len) of 
 BUF, LEN = 0x2000D5A8, 0x20001090
 HOLE = (0x080065C8, 0x0800671C)  # inside TIM_ICInit+TIM_PWMIConfig (unreferenced), between live literal pools at 0x080065C4 and 0x0800671C-0x0800672F
 
-SRC = f"""
+
+def configure(model):
+    """Re-point every model-specific constant. Only the UV values are written down anywhere.
+
+    What does NOT change, verified against both stock images: the vector table addresses and the
+    stock handlers in them, and all four dead-code holes, which are byte-identical at the same
+    addresses (the ST library region has delta 0) and carry an identical unsafe_refs result. What
+    does change is the four call sites, which all sit at +0x38, and pc_buf, which moves +0x13c --
+    that one is the reason this is derived rather than assumed, since nothing about the code around
+    it looks different.
+    """
+    global MODEL, STOCK, STOCK_SHA, IN, IN_SHA, OUT, STEM, BINNAME
+    global HOOK_SITE, HOOK_BYTES, DISPATCH, REPLY, P3_SITE, P3_ORIG, BUF, LEN
+    MODEL = model
+    STOCK = hcfg.fw_path(model)
+    STOCK_SHA = hcfg.MODELS[model]["sha256"]["CDD"]
+    STEM = hcfg.MODELS[model]["stem"]
+    name = "D878UVII" if model == "uvii" else "D878UV"
+    IN = hcfg.OUT / ("%s_V4.00_bandunlock_r1/%s_V4.00_bandunlock_r1.bin" % (name, name))
+    IN_SHA = MODEL_IN_SHA[model]
+    OUT = hcfg.OUT / ("%s_V4.00_bandunlock_r1_dbg2" % name)
+    BINNAME = OUT.name + ".bin"
+    if model == "uv":
+        return
+    sys.path.insert(0, str(hcfg.ROOT / "tools"))
+    import uviimap
+    img = hcfg.load_fw(model)
+    o = lambda a: a - BASE
+    HOOK_SITE, HOOK_BYTES = uviimap.port_hook(HOOK_SITE, HOOK_BYTES.hex())
+    HOOK_BYTES = bytes.fromhex(HOOK_BYTES)
+    P3_SITE, P3_ORIG = uviimap.port_hook(P3_SITE, P3_ORIG.hex())
+    P3_ORIG = bytes.fromhex(P3_ORIG)
+    DISPATCH = uviimap.port_addr(DISPATCH, "pc_cmd_dispatch")
+    REPLY = uviimap.port_addr(REPLY, "the reply helper")
+    ram = uviimap.ram_map()
+    for nm, val in (("BUF", BUF), ("LEN", LEN)):
+        if val not in ram:
+            raise SystemExit("mkpatch_debug: %s %#x has no UVII address (tools/uviimap.py)" % (nm, val))
+    BUF, LEN = ram[BUF][0], ram[LEN][0]
+    # the holes and vectors are reused as-is, so prove that is legitimate rather than trusting it
+    for lo, hi in (HOLE, DEAD, FAST_HOLE, FAST_DEAD):
+        assert img[o(lo):o(hi)] == hcfg.load_fw("uv")[o(lo):o(hi)],             "hole %#x-%#x differs between the models; it cannot be reused" % (lo, hi)
+    print("%s: hook %#x dispatch %#x reply %#x p3 %#x buf %#x len %#x"
+          % (model, HOOK_SITE, DISPATCH, REPLY, P3_SITE, BUF, LEN))
+
+def hook_src(BUF, LEN, DISPATCH, REPLY):
+  return f"""
     push {{r4, r5, r6, r7, lr}}
     movw r4, #{BUF & 0xffff}
     movt r4, #{BUF >> 16}
@@ -355,6 +406,11 @@ def test_fast(img, syms, fw, modemu):
 
 
 def main():
+    args = [a for a in sys.argv[1:] if not a.startswith("-")]
+    model = args[0] if args else "uv"
+    if model not in hcfg.MODELS:
+        sys.exit("usage: mkpatch_debug.py [uv|uvii]")
+    configure(model)
     stock = STOCK.read_bytes()
     img = bytearray(IN.read_bytes())
     assert sha(stock) == STOCK_SHA, "stock image mismatch"
@@ -371,7 +427,7 @@ def main():
     assert not bad, "references into hole: %s" % [tuple(hex(y) if isinstance(y, int) else y for y in x) for x in bad[:10]]
     assert img[o(HOOK_SITE):o(HOOK_SITE) + 4] == HOOK_BYTES, "hook site mismatch"
 
-    code = asm(SRC, lo)
+    code = asm(hook_src(BUF, LEN, DISPATCH, REPLY), lo)
     assert len(code) <= hi - lo, "handler too big: %d > %d" % (len(code), hi - lo)
     img[o(lo):o(lo) + len(code)] = code
     img[o(HOOK_SITE):o(HOOK_SITE) + 4] = asm("bl %#x" % lo, HOOK_SITE)
@@ -394,6 +450,9 @@ def main():
         obj = Path(tmp) / "dbg_fast.o"
         subprocess.run([modbuild.CLANG, *modbuild.CFLAGS, "-c", str(FAST_SRC), "-o", str(obj)], check=True)
         ext = modbuild.firmware_symbols()
+        if MODEL != "uv":
+            import uviimap
+            ext = uviimap.port_symbols(ext)     # dbg_fast calls into the firmware: UVII addresses
         ext["DBG_HOOK"] = (lo, True)
         blob, syms = elflink.link(obj.read_bytes(), flo, ext)
     assert flo + len(blob) <= fhi, "dbg_fast too big: %d" % len(blob)

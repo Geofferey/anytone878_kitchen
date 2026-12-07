@@ -47,21 +47,26 @@ import hcfg  # noqa: E402
 import modemu  # noqa: E402
 
 BASE = hcfg.BASE
-STOCK = hcfg.fw_path("uv")
-STOCK_SHA = hcfg.MODELS["uv"]["sha256"]["CDD"]
-BASELINE = hcfg.OUT / "D878UV_V4.00_bandunlock_r1_dbg2/D878UV_V4.00_bandunlock_r1_dbg2.bin"
-BASELINE_SHA = "52ad22053fbfa64615bada2bbf5242b5e9630430049aab1244cb2538e2a033c8"
-STEM = "D878UV_V4.00_20250725"
+# Per model. The UVII's hook sites, firmware symbols and RAM globals are not listed: they are
+# derived from the UV ones by tools/uviimap.py, because two hand-maintained sets drift.
+BASELINE_SHA = {"uv": "52ad22053fbfa64615bada2bbf5242b5e9630430049aab1244cb2538e2a033c8",
+                "uvii": "86b9c9bcefbb89b3040be348ebcf0b9cb0c5bffd45940f6c8f073f9889aa0749"}
+NAME = {"uv": "D878UV", "uvii": "D878UVII"}
 MODS = HERE / "mods"
 
-IMG_END = 0x080E7600
+# IMG_END and RAM0 are read off the stock image rather than tabulated: the image's own length and
+# its initial SP are exactly what they mean, and the two models differ in both (UVII is 64 bytes
+# longer and keeps its stack 0x138 higher, so the UV's 0x20015720 mod RAM base is *inside* live
+# UVII RAM). AREA/CODE0/AREA_END are shared: 0x080F5800 is where the app's own flash writer starts,
+# and that constant is identical in both images.
 AREA = 0x080E7800
 AREA_END = 0x080F5800            # firmware's own SPI->flash copy area starts here (FUN_0807CE86)
 CODE0 = 0x080E7C00
 MAGIC = b"D878MODS"
 FORMAT = 1
 MAX_MODS = (CODE0 - AREA - 16) // 32
-RAM0, RAM_END = 0x20015720, 0x20018000
+RAM_END = 0x20018000
+RAM_LO_OK = lambda a: 0x20000000 <= a < RAM_END
 CLANG = hcfg.CLANG                  # clang 14 if installed; see hcfg (D878_CLANG overrides)
 CFLAGS = ["--target=thumbv7em-none-eabi", "-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft", "-Os",
           "-ffreestanding", "-fno-builtin", "-fomit-frame-pointer", "-nostdlib", "-fno-common", "-fno-pic",
@@ -121,25 +126,51 @@ def main():
                 m = load_mod(d.name)
                 print("%-12s v%-3d RAM %5d  %s" % (m.NAME, m.VERSION, m.RAM, (m.__doc__ or "").strip().splitlines()[0]))
         return
+    model = "uv"
+    if args and args[0].startswith("--model"):
+        model = args[1] if args[0] == "--model" else args[0].split("=", 1)[1]
+        args = args[2:] if args[0] == "--model" else args[1:]
+        if model not in hcfg.MODELS:
+            sys.exit("no model %r: uv or uvii" % model)
     if not args or any(a.startswith("-") for a in args) or len(set(args)) != len(args):
         sys.exit(__doc__)
     if len(args) > MAX_MODS:
         sys.exit("at most %d mods" % MAX_MODS)
 
+    STOCK = hcfg.fw_path(model)
+    STEM = hcfg.MODELS[model]["stem"]
     stock = STOCK.read_bytes()
-    assert sha(stock) == STOCK_SHA, "stock image mismatch"
-    base = BASELINE.read_bytes()
-    assert sha(base) == BASELINE_SHA, "baseline mismatch (rebuild mkpatch_bandunlock.py uv + mkpatch_debug.py)"
+    assert sha(stock) == hcfg.MODELS[model]["sha256"]["CDD"], "stock image mismatch"
+    baseline = hcfg.OUT / ("%s_V4.00_bandunlock_r1_dbg2/%s_V4.00_bandunlock_r1_dbg2.bin"
+                           % (NAME[model], NAME[model]))
+    base = baseline.read_bytes()
+    assert sha(base) == BASELINE_SHA[model],         "baseline mismatch (rebuild mkpatch_bandunlock.py %s + mkpatch_debug.py %s)" % (model, model)
+    IMG_END = BASE + len(stock)
     assert len(base) == IMG_END - BASE
+    RAM0 = (struct.unpack_from("<I", stock, 0)[0] + 7) & ~7      # just above the initial SP
+    assert RAM_LO_OK(RAM0), "initial SP %#x is not in SRAM" % RAM0
     fw = firmware_symbols()
+    hooks = {}                                                   # (mod, site) -> (site, orig)
+    if model != "uv":
+        sys.path.insert(0, str(hcfg.ROOT / "tools"))
+        import uviimap
+        fw = uviimap.port_symbols(fw)
     mods = [load_mod(a) for a in args]
+    for m in mods:
+        for h in m.HOOKS:
+            if model == "uv":
+                hooks[(m.NAME, h["site"])] = (h["site"], h["orig"])
+            else:
+                hooks[(m.NAME, h["site"])] = uviimap.port_hook(h["site"], h["orig"])
+    hook_of = lambda m, h: hooks[(m.NAME, h["site"])]
 
     owner = {}                                       # hook conflicts first: clearest error for either/or mods
     for m in mods:
         for h in m.HOOKS:
-            for a in range(h["site"], h["site"] + len(bytes.fromhex(h["orig"]))):
+            hs, ho = hook_of(m, h)
+            for a in range(hs, hs + len(bytes.fromhex(ho))):
                 if a in owner and owner[a] != m.NAME:
-                    sys.exit("%s and %s both hook %#x: they are either/or" % (owner[a], m.NAME, h["site"]))
+                    sys.exit("%s and %s both hook %#x: they are either/or" % (owner[a], m.NAME, hs))
                 owner[a] = m.NAME
 
     img = bytearray(base) + b"\xFF" * (AREA_END - IMG_END)
@@ -163,7 +194,8 @@ def main():
                 sys.exit("%s: code doesn't fit in the mod area" % m.NAME)
             img[o(code):o(code) + len(blob)] = blob
             for h in m.HOOKS:
-                site, orig = h["site"], bytes.fromhex(h["orig"])
+                hs, ho = hook_of(m, h)
+                site, orig = hs, bytes.fromhex(ho)
                 rng = range(site, site + len(orig))
                 assert img[o(site):o(site) + len(orig)] == orig, "%s: hook %#x: image bytes differ from orig" % (m.NAME, site)
                 assert stock[o(site):o(site) + len(orig)] == orig, "%s: hook %#x overlaps a baseline patch" % (m.NAME, site)
@@ -178,7 +210,7 @@ def main():
             layout.append(dict(name=m.NAME, version=m.VERSION, code=code, code_len=len(blob),
                                ram=m_ram, ram_len=m.RAM, syms=syms, mod=m))
             print("%-12s code %#x +%-5d RAM %#x +%-5d hooks %s" % (m.NAME, code, len(blob), m_ram, m.RAM,
-                  " ".join("%#x" % h["site"] for h in m.HOOKS)))
+                  " ".join("%#x" % hook_of(m, h)[0] for h in m.HOOKS)))
             code = (code + len(blob) + 15) & ~15
             ram = m_ram_end
 
@@ -194,7 +226,7 @@ def main():
         r = L["mod"].test(e, L, fwaddr)
         print("%-12s emulation OK: %s" % (L["name"], r))
 
-    out = hcfg.OUT / ("D878UV_V4.00_base+" + "+".join(args))
+    out = hcfg.OUT / ("%s_V4.00_base+%s" % (NAME[model], "+".join(args)))
     out.mkdir(parents=True, exist_ok=True)
     binname = out.name + ".bin"
     (out / binname).write_bytes(img)

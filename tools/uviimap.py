@@ -35,6 +35,7 @@ anything that fails these is reported unmapped rather than guessed at.
 """
 import collections
 import hashlib
+import re
 import struct
 import sys
 from pathlib import Path
@@ -51,6 +52,8 @@ MIN_ANCHOR = 24          # bytes; shorter bodies repeat too often to anchor on
 RAM_LO, RAM_HI = 0x20000000, 0x20018000
 
 _cs = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+_csd = Cs(CS_ARCH_ARM, CS_MODE_THUMB)       # operand detail, for _mem_targets only
+_csd.detail = True
 NAMES = {}               # filled by main(), for reports only
 
 
@@ -89,17 +92,18 @@ def is_wide_branch(hw1, hw2):
     return (hw1 & 0xF800) == 0xF000 and (hw2 & 0x8000) == 0x8000
 
 
-def disasm_resync(body, lo):
+def disasm_resync(body, lo, cs=None):
     """Every instruction in body, resyncing past data.
 
     capstone's disasm is a generator that stops dead at the first thing it cannot decode, and a
     function with an embedded literal pool has plenty of those. Stopping there would leave every
     branch *after* the first pool unmasked, which is most of the long functions.
     """
+    cs = cs or _cs
     out, i, n = [], 0, len(body)
     while i < n:
         got = False
-        for ins in _cs.disasm(bytes(body[i:]), lo + i):
+        for ins in cs.disasm(bytes(body[i:]), lo + i):
             out.append(ins)
             i = ins.address - lo + ins.size
             got = True
@@ -183,7 +187,7 @@ def build(uv, uvii, funcs, verbose=False):
         if hi >= lo:
             sig[entry] = (lo, hi)
 
-    # 1. anchors: exactly one byte-identical occurrence
+    # 1. anchors: exactly one byte-identical occurrence anywhere in the UVII image
     anchors, mapping = {}, {}
     for entry, (lo, hi) in sig.items():
         b = uv[lo - BASE:hi - BASE + 1]
@@ -212,6 +216,31 @@ def build(uv, uvii, funcs, verbose=False):
             out.insert(0, anchors[akeys[j - 1]])
         return out
 
+    # 2b. identity: the same bytes still at the same address. Whole regions do not move -- the ST
+    # library has delta 0 throughout -- and the many near-identical little helpers in it
+    # (GPIO_ResetBits and friends) are hopeless for a uniqueness search, while "unchanged, and
+    # still here" is the strongest evidence there is.
+    #
+    # But only where the anchors either side agree the delta is 0. Unguarded, this mapped a short
+    # body in the Keil runtime (which moves +0x38) to its own old address, because the bytes that
+    # landed there happened to match -- caught as an order violation. Matching bytes at an address
+    # a region has moved away from means nothing.
+    for entry, (lo, hi) in sig.items():
+        if entry in mapping:
+            continue
+        n = hi - lo + 1
+        # No length floor: what makes this trustworthy is the delta-0 gate, not the size. The ST
+        # library is full of 4-byte leaves (GPIO_SetBits is `str r1,[r0,#0x18]; bx lr`) that no
+        # signature can ever distinguish, and in a region proven not to move, unchanged bytes at
+        # the same address is the right answer. Step 4's order check is the backstop.
+        if n < 2 or set(predicted(lo)) != {0}:
+            continue
+        o = lo - BASE
+        if o + n <= len(uvii) and uv[o:o + n] == uvii[o:o + n]:
+            anchors[lo] = 0
+            mapping[entry] = (entry, 0, "identity")
+    akeys = sorted(anchors)
+
     # 3. everything else, at the predicted delta first and then any known delta
     unmapped = []
     for entry, (lo, hi) in sig.items():
@@ -237,6 +266,28 @@ def build(uv, uvii, funcs, verbose=False):
             mapping[entry] = (entry + hits[0], hits[0], "masked")
         else:
             unmapped.append((entry, lo, hi, "ambiguous (%d deltas)" % len(hits) if hits else "no delta fits"))
+
+    # 4. monotonicity is not a nice-to-have, it is a proof: the image is a permutation-free shift of
+    # runs, so if a maps above b while b sits above a, one of the two is simply wrong. Drop the one
+    # resting on weaker evidence -- a unique full-body match anywhere beats a masked match, which
+    # beats "unchanged and still at the same address" -- and repeat until the order is clean. A
+    # dropped entry is reported unmapped, which is the safe failure.
+    rank = {"exact": 3, "masked": 2, "identity": 1, "cached": 2}
+    dropped = 0
+    while True:
+        bad = order_violations(mapping)
+        if not bad:
+            break
+        for a1, _, a2, _ in bad:
+            if a1 not in mapping or a2 not in mapping:
+                continue
+            loser = a1 if rank[mapping[a1][2]] < rank[mapping[a2][2]] else a2
+            lo, hi = sig[loser]
+            unmapped.append((loser, lo, hi, "dropped: broke the address order"))
+            del mapping[loser]
+            dropped += 1
+    if verbose and dropped:
+        print("dropped %d mapping(s) that broke the address order" % dropped)
     return mapping, unmapped, anchors, sig
 
 
@@ -514,6 +565,197 @@ def map_ram_addr(addr, max_dist=0x400):
     return top, n, total
 
 
+def _mem_targets(img, lo, hi):
+    """{offset in body: address the instruction there reaches} for base+displacement accesses.
+
+    A global with no literal of its own is still reachable: the code loads a nearby base out of a
+    literal pool and adds an immediate. Tracking pc-relative literal loads per register and then
+    resolving `[rX, #imm]` against them recovers the address the instruction actually touches,
+    which is what lets a global like usb_tx_done -- never a literal anywhere -- be mapped at all.
+    """
+    from capstone import CS_OP_MEM, CS_OP_REG
+    from capstone.arm_const import ARM_REG_PC
+
+    n = hi - lo + 1
+    body = img[lo - BASE:lo - BASE + n]
+    out, regs = {}, {}
+    for ins in disasm_resync(body, lo, _csd):
+        try:
+            ops = ins.operands
+        except Exception:
+            continue
+        if len(ops) != 2 or ops[0].type != CS_OP_REG or ops[1].type != CS_OP_MEM:
+            # anything else may clobber a tracked register; forget the destination
+            if ops and ops[0].type == CS_OP_REG:
+                regs.pop(ins.reg_name(ops[0].reg), None)
+            continue
+        dst = ins.reg_name(ops[0].reg)
+        base, disp = ops[1].mem.base, ops[1].mem.disp
+        if base == ARM_REG_PC:
+            pool = ((ins.address + 4) & ~3) + disp
+            o = pool - BASE
+            if 0 <= o + 4 <= len(img):
+                regs[dst] = struct.unpack_from("<I", img, o)[0]
+            continue
+        bn = ins.reg_name(base)
+        if bn in regs:
+            out[ins.address - lo] = (regs[bn] + disp) & 0xFFFFFFFF
+        if ins.mnemonic.startswith(("ldr", "ldm")):
+            regs.pop(dst, None)            # loaded from memory: no longer a known literal
+    return out
+
+
+def map_ram_via_insn(addr):
+    """Resolve a RAM address through the instructions that reach it, not its own literals.
+
+    For every mapped function, work out what address each base+displacement access touches, in both
+    images. Where the UV instruction touches `addr`, the UVII instruction at the same offset in the
+    same function touches that model's equivalent. Each such site is one vote.
+
+    -> (uvii_addr, votes, sites) or (None, votes, sites).
+    """
+    uv, uvii = load("uv"), load("uvii")
+    mapping, funcs = load_map()
+    tally = collections.Counter()
+    sites = 0
+    for entry, rs in funcs:
+        if entry not in mapping:
+            continue
+        lo, hi = rs[0]
+        if hi <= lo:
+            continue
+        a = _mem_targets(uv, lo, hi)
+        if addr not in a.values():
+            continue
+        d = mapping[entry][1]
+        b = _mem_targets(uvii, lo + d, hi + d)
+        for off, t in a.items():
+            if t != addr:
+                continue
+            sites += 1
+            if off in b and RAM_LO <= b[off] <= RAM_HI:
+                tally[b[off]] += 1
+    if not tally:
+        return None, 0, sites
+    top, n = tally.most_common(1)[0]
+    if len(tally) > 1 and tally.most_common(2)[1][1] * 2 > n:
+        return None, n, sites
+    return top, n, sites
+
+
+_RAM = None
+
+
+def ram_map(force=False):
+    """{uv RAM address: (uvii address, how, votes)} for every name in annotations/globals.txt.
+
+    Two passes, both done once and cached, because resolving 200-odd globals one at a time would
+    rescan the image for each:
+      literal  the address appears in a pool; shift the pool word by the delta of the code beside
+               it and read the UVII image there.
+      insn     it never appears as a literal, so take the address each base+displacement access
+               reaches (see _mem_targets) and match instruction offsets between the two copies.
+    Unanimity is required, and nothing is guessed: an unresolved global is left out, so a mod that
+    needs it fails to link instead of writing to the wrong address on the radio.
+    """
+    global _RAM
+    if _RAM is not None and not force:
+        return _RAM
+    uv, uvii = load("uv"), load("uvii")
+    mapping, funcs = load_map()
+    path = hcfg.OUT / "uvii_ram.cache"
+    key = "# uviimap-ram %s %s %s" % (hcfg.MODELS["uv"]["sha256"]["CDD"][:16],
+                                      hcfg.MODELS["uvii"]["sha256"]["CDD"][:16],
+                                      hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
+    if path.exists() and not force:
+        lines = path.read_text().splitlines()
+        if lines and lines[0] == key:
+            out = {}
+            for line in lines[1:]:
+                a, b, how, v = line.split()
+                out[int(a, 16)] = (int(b, 16), how, int(v))
+            _RAM = out
+            return out
+
+    want = {}
+    for line in (hcfg.ANNOT / "globals.txt").read_text().splitlines():
+        s = line.strip()
+        if s and not s.startswith("#"):
+            f = s.split()
+            if len(f) >= 2:
+                want[int(f[0], 16)] = f[1]
+
+    # pass 1: literal pool words, one scan, nearest-code delta
+    starts = sorted((rs[0][0], mapping[e][1]) for e, rs in funcs if e in mapping)
+    keys = [s for s, _ in starts]
+
+    def delta_near(a, max_dist=0x400):
+        import bisect
+        j = bisect.bisect_right(keys, a) - 1
+        if j < 0:
+            return None
+        lo, d = starts[j]
+        return d if a - lo <= max_dist else None
+
+    lit = collections.defaultdict(collections.Counter)
+    for i in range(0, len(uv) - 3, 4):
+        w = struct.unpack_from("<I", uv, i)[0]
+        if w not in want:
+            continue
+        d = delta_near(BASE + i)
+        if d is None:
+            continue
+        o = i + d
+        if 0 <= o + 4 <= len(uvii):
+            t = struct.unpack_from("<I", uvii, o)[0]
+            if RAM_LO <= t <= RAM_HI:
+                lit[w][t] += 1
+
+    # pass 2: base+displacement accesses, one walk of every mapped function
+    insn = collections.defaultdict(collections.Counter)
+    for entry, rs in funcs:
+        if entry not in mapping:
+            continue
+        lo, hi = rs[0]
+        if hi <= lo:
+            continue
+        a = _mem_targets(uv, lo, hi)
+        if not a:
+            continue
+        d = mapping[entry][1]
+        b = None
+        for off, t in a.items():
+            if t not in want:
+                continue
+            if b is None:
+                b = _mem_targets(uvii, lo + d, hi + d)
+            if off in b and RAM_LO <= b[off] <= RAM_HI:
+                insn[t][b[off]] += 1
+
+    def settle(c):
+        if not c:
+            return None, 0
+        top, n = c.most_common(1)[0]
+        if len(c) > 1 and c.most_common(2)[1][1] * 2 > n:
+            return None, n
+        return top, n
+
+    out = {}
+    for g in sorted(want):
+        t, n = settle(lit.get(g))
+        how = "literal"
+        if t is None:
+            t, n = settle(insn.get(g))
+            how = "insn"
+        if t is not None:
+            out[g] = (t, how, n)
+    hcfg.OUT.mkdir(parents=True, exist_ok=True)
+    path.write_text(key + "\n" + "".join("%08x %08x %s %d\n" % (g, v[0], v[1], v[2])
+                                         for g, v in sorted(out.items())), newline="\n")
+    _RAM = out
+    return out
+
+
 _LOADED = None
 
 
@@ -564,12 +806,12 @@ def port_addr(addr, what="address"):
 def port_symbols(fw):
     """{name: (addr, is_function)} for the UV -> the same for the UVII.
 
-    Functions move with their body. RAM globals are left where they are, but only after checking:
-    map_globals showed nothing below 0x2000b198 moves and the movement above it is the DMR/SCT3258
-    data area, so a global that *is* in a moved page must not be handed out silently.
+    Functions move with their body; RAM globals come from ram_map(), which resolves each one on its
+    own evidence. Neither is guessed: a symbol that cannot be resolved is simply absent, so a mod
+    that uses it fails to link rather than building against a wrong address.
     """
     mapping, funcs = load_map()
-    moved_lo = 0x2000B198                       # measured; see map_globals()
+    ram = ram_map()
     out = {}
     for name, (addr, is_fn) in fw.items():
         if is_fn:
@@ -578,9 +820,13 @@ def port_symbols(fw):
                 continue                        # unmapped: a mod referencing it will fail to link
             out[name] = (addr + mapping[e][1], True)
         else:
-            if RAM_LO <= addr <= RAM_HI and addr >= moved_lo:
-                continue                        # in the region that moves: must be re-derived first
-            out[name] = (addr, False)
+            if not (RAM_LO <= addr <= RAM_HI):
+                out[name] = (addr, False)       # not RAM (a flash table): moves with its function
+                continue
+            r = ram.get(addr)
+            if r is None:
+                continue                        # unresolved: a mod needing it fails to link
+            out[name] = (r[0], False)
     return out
 
 
@@ -613,6 +859,45 @@ def port_hook(site, orig_hex):
     return new_site, new_orig.hex()
 
 
+def selftest():
+    """Everything that has to hold for the map to be usable. Exit status 0 = all of it does.
+
+    These are the checks that would catch a wrong address before it reaches an image: agreement
+    with an independent finder, hooks landing on the same call, a strictly ordered map, and every
+    global a mod declares actually resolving.
+    """
+    names, funcs = parse_annotations()
+    NAMES.update(names)
+    uv, uvii = load("uv"), load("uvii")
+    mapping, unmapped, anchors, sig = build(uv, uvii, funcs)
+    fails = []
+
+    if order_violations(mapping):
+        fails.append("the map is not order preserving")
+    if not cross_check(mapping, funcs, uv, uvii):
+        fails.append("a band-unlock site disagrees with patches/bandunlock_sigs.py")
+    if not hook_report(mapping, funcs, uv, uvii, ["aprs_rx", "tnc"]):
+        fails.append("a mod hook does not port")
+
+    ram = ram_map()
+    g = {}
+    for line in (hcfg.ANNOT / "globals.txt").read_text().splitlines():
+        s = line.strip()
+        if s and not s.startswith("#"):
+            f = s.split()
+            if len(f) >= 2:
+                g[f[1]] = int(f[0], 16)
+    fw = (hcfg.ROOT / "patches/mods/fw.h").read_text()
+    want = re.findall(r"^extern\s+[^;]*?(\w+)\s*(?:\[[^\]]*\])?\s*(?:__attribute__[^;]*)?;", fw, re.M)
+    miss = [n for n in dict.fromkeys(want) if n in g and g[n] not in ram]
+    print("\nfw.h RAM globals unresolved: %s" % (miss or "none"))
+    if miss:
+        fails.append("unresolved globals: %s" % miss)
+
+    print("\n%s" % ("uviimap selftest: ALL PASSED" if not fails else "uviimap selftest FAILED: " + "; ".join(fails)))
+    return 0 if not fails else 1
+
+
 def order_violations(mapping):
     """A correct map is strictly increasing: list where it is not."""
     bad = []
@@ -625,6 +910,8 @@ def order_violations(mapping):
 
 def main():
     args = sys.argv[1:]
+    if "--selftest" in args:
+        sys.exit(selftest())
     names, funcs = parse_annotations()
     NAMES.update(names)
     uv, uvii = load("uv"), load("uvii")

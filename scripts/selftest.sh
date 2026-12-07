@@ -33,6 +33,9 @@ build "mods: baseline + aprs_rx" 65787cf648d531254c1f4536c68ead6256417ce63f22868
 	"$ROOT/out/D878UV_V4.00_base+aprs_rx/D878UV_V4.00_base+aprs_rx.bin" "$PY" "$ROOT/patches/modbuild.py" aprs_rx
 build "mods: baseline + aprs_rx + scope" 860f55cff983d5eb18dc0f08d7c6e23578e1cdeb304f35d5547c1398f3370780 \
 	"$ROOT/out/D878UV_V4.00_base+aprs_rx+scope/D878UV_V4.00_base+aprs_rx+scope.bin" "$PY" "$ROOT/patches/modbuild.py" aprs_rx scope
+build "debug channel v2 (on r1) D878UVII" 86b9c9bcefbb89b3040be348ebcf0b9cb0c5bffd45940f6c8f073f9889aa0749 	"$ROOT/out/D878UVII_V4.00_bandunlock_r1_dbg2/D878UVII_V4.00_bandunlock_r1_dbg2.bin" "$PY" "$ROOT/patches/mkpatch_debug.py" uvii
+build "mods: baseline + tnc D878UVII (addresses from tools/uviimap.py)" 6cce044f38d5c30607f438532a5d05e9d90f33f5c54dae3bd13b6d879b157246 	"$ROOT/out/D878UVII_V4.00_base+tnc/D878UVII_V4.00_base+tnc.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc
+check "uviimap: sites agree with bandunlock_sigs, 20 hooks port, map ordered, fw.h globals resolve" 	"$PY" -I "$ROOT/tools/uviimap.py" --selftest
 check "selfflash: flasher emulated (USB + flash controller models, both bank1 page sizes)" \
 	"$PY" "$ROOT/tools/selfflash.py" selftest
 check "modbuild refuses capture+aprs_rx (same TIM6 hook)" sh -c "'$PY' -I '$ROOT/patches/modbuild.py' capture aprs_rx 2>&1 | grep -q 'either/or'"

@@ -12,6 +12,32 @@ tools/flash.py out/D878UV_V4.00_base+capture   # add selfflash to the build to k
 tools/radio.py mods                      # what a running radio has installed
 ```
 
+## Building for a D878UVII
+
+    .venv/bin/python -I patches/modbuild.py --model uvii tnc      # toolsuild.ps1 mods tnc -Model uvii
+
+Mods are written once, against D878UV addresses. For a UVII build `tools/uviimap.py` derives
+everything model-specific from the two stock images: each hook's site and its `orig` bytes (the
+bytes change whenever the branch's own offset does, and the ported site's `bl` target is checked to
+be the UVII equivalent of the UV callee, so a hook cannot silently land on a different call), every
+firmware symbol, and every RAM global. `IMG_END` is the stock image's own length and the mod RAM
+base is its initial SP, so neither is written down twice.
+
+Two things to know before trusting a UVII build:
+
+- **RAM moves, selectively.** 155 globals are at the same address, 55 are at `+0x13c`. There is no
+  address threshold that separates them, so each is resolved from its own references. `pc_buf` is
+  the one to remember: it moves while the code around it looks identical.
+- **Some functions do not map, because the hardware differs.** The `nand_*` and `talkgroup_*`
+  clusters and `bt_probe` are genuinely different code (larger flash, a bigger contact database,
+  Bluetooth fitted). A mod that calls into one of those will fail to link rather than build against
+  a wrong address — which is the intended outcome.
+
+`scripts/selftest.sh` pins the UVII debug channel and `base+tnc` images by sha256 and runs
+`uviimap.py --selftest`, so a change that quietly moves an address is caught there.
+
+## Toolchain
+
 Needs **clang 14** (`apt install clang-14`; it only compiles, the harness links). The version
 matters: the sha256s `scripts/selftest.sh` pins are clang 14's output, and another version compiles
 the same C into different bytes, so every mod image changes hash. `hcfg.CLANG` prefers `clang-14`
