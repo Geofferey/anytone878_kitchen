@@ -1,0 +1,7 @@
+# This tree is LF everywhere: a Linux toolchain and sh scripts build it, and it is
+# also edited from Windows (tools/build.ps1), where Python's text mode writes CRLF.
+* text=auto eol=lf
+
+# Vendor material, committed byte-for-byte as supplied - CRLF and all.
+docs/ref/SCT3258/examples/** -text
+docs/img/** binary
