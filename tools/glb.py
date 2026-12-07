@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""glob.py : name/type RAM globals live (no service restart) and record them in annotations/globals.txt.
+"""glb.py : name/type RAM globals live (no service restart) and record them in annotations/globals.txt.
 
-  glob.py ADDR NAME [TYPE] [comment words...]   one global
-  glob.py < lines                               batch, same format as globals.txt ("addr name type # c")
-  glob.py --apply                               re-apply the whole globals.txt to the running project
+  glb.py ADDR NAME [TYPE] [comment words...]   one global
+  glb.py < lines                               batch, same format as globals.txt ("addr name type # c")
+  glb.py --apply                               re-apply the whole globals.txt to the running project
 
 TYPE: u8 u16 u32 ptr, T[N], or - (label only; default). An existing line for ADDR is replaced; a
 comment is kept unless a new one is given. New addresses go under "# --- unsorted" at the end;
@@ -16,6 +16,10 @@ import gh
 import hcfg
 
 PATH = hcfg.ROOT / "annotations/globals.txt"
+# Deliberately still spelled glob.py: this is an exact-match marker for the section in globals.txt,
+# and every collaborator's file already carries that line. Renaming it would append a second
+# "unsorted" header instead of finding the existing one. (This tool was glob.py until that name
+# started shadowing the stdlib glob module; see OVERVIEW "Traps".)
 SECTION = "# --- unsorted (tools/glob.py)"
 
 
