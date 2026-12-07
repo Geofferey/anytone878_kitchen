@@ -42,6 +42,60 @@ firmware (hardware, tasks, RF, DMR chip protocol), written for AI coding agents 
 - Optional: the GhidraMCP extension (LaurieWired, 2.x) if you want Ghidra as an MCP server for an
   AI assistant (`.mcp.json` is local; the harness itself doesn't need it).
 
+## Windows: `tools\build.ps1`
+
+The harness itself is Linux only — the builders emulate their stubs under unicorn, mods are cross
+compiled by clang, and the scripts are `sh`. On Windows, `tools\build.ps1` drives it inside WSL
+against the same checkout, so the tree stays on the NTFS drive and git, your editor, `firmware\` and
+`out\` stay where Windows left them. Nothing is copied and there is no second clone.
+
+```powershell
+tools\build.ps1 -List                what this tree can build right now
+tools\build.ps1 setup                install what's missing, build nothing
+tools\build.ps1 bandunlock uvii      out\D878UVII_V4.00_bandunlock_r1\
+tools\build.ps1 baseline             band-unlock r1 + debug channel v2 (the mod baseline)
+tools\build.ps1 mods aprs_rx scope   baseline + those mods
+tools\build.ps1 selftest             scripts/selftest.sh
+tools\build.ps1 firmware <zip|dir>   hash-check a vendor package into firmware\
+tools\build.ps1 shell                an interactive shell in the checkout, venv on PATH
+```
+
+It opens a terminal window of its own and leaves it open, so a failure can be read — and so `sudo`
+has somewhere to prompt the first time (apt needs root for `clang`). It installs only what
+`dpkg-query` says is missing, then builds `.venv` with `scripts/setup_venv.sh`. `baseline` and
+`mods` build what they depend on first, because `mkpatch_debug.py` and `modbuild.py` each assert a
+pre-built input by sha256 rather than building it.
+
+Useful switches: `-AI` tees the whole run to `out\build-<command>.log` (git-ignored) so it can be
+read back after the window closes; `-Here` runs in the current console instead (no window, so `sudo`
+cannot prompt — run `setup` once first); `-SkipSetup` skips the dependency checks for a fast
+rebuild; `-Distro <name>` picks the WSL distribution.
+
+Ghidra is deliberately out of scope for this script: it's only needed for reverse engineering, it
+wants a JDK 21 and a ~1 GB zip, and a Ghidra project on `/mnt/c` is slow. Install it by hand, point
+`GHIDRA_INSTALL_DIR` at it and rerun `scripts/setup_venv.sh` to add pyghidra.
+
+**Radio work does not need WSL at all.** The host tools talk to the cable over pyserial and nothing
+else, and the port is just `hcfg.PORT`, so a Windows virtualenv drives the radio on its COM port
+directly — no USB passthrough:
+
+```powershell
+python -m venv .venv-win                       # .venv-* is git-ignored
+.\.venv-win\Scripts\python -m pip install pyserial
+$env:D878_PORT = 'COM14'                       # whichever port is VID_28E9&PID_018A
+.\.venv-win\Scripts\python tools\radio.py read 0x2FA0000 8
+```
+
+Use [usbipd-win](https://github.com/dorssel/usbipd-win) only if you would rather run those tools
+*inside* WSL, where the port becomes `/dev/ttyACM0` as on Linux; it needs an administrator install
+and `usbipd bind`, and the device leaves Windows while attached. Building and flashing images still
+go through `tools\build.ps1`.
+
+A Windows venv is usually a newer Python than Ubuntu 24.04's 3.12, which is how the old
+`tools/glob.py` name was found to shadow the standard library's `glob` — `pathlib` imports it from
+3.13 onwards, and with `tools/` on `sys.path` that broke every tool with `module 'hcfg' has no
+attribute 'ROOT'`. The tool is now `tools/glb.py`; nothing else is needed.
+
 ## Serial port access (Linux)
 
 The radio shows up as a USB serial port, normally `/dev/ttyACM0`. All the tools (`radio.py`,
@@ -135,7 +189,7 @@ tools/decr.py menu_open_addr...    # full decompile
 tools/fnprofile.py 3 0x0800d8a8    # what is this function about? (callees, strings, menus)
 tools/trace.py aprs_rx_frame_byte  # callers, callees, globals touched, decompile (+ unnamed callees)
 tools/xrefs.py -w screen_id        # who writes a global (names or addresses)
-tools/glob.py 20000F4A aprs_rx_frame_ready u8 "comment"   # name a global, live + globals.txt
+tools/glb.py 20000F4A aprs_rx_frame_ready u8 "comment"   # name a global, live + globals.txt
 tools/ramref.py 0x20000951         # who touches screen_id (-r N: also as a struct field)
 tools/txaudio.py --tts "N0CALL test" --yes   # transmit audio through the USB link (docs/tx_audio.md)
 tools/callsweep.py 0x0807A6FC      # every AT1846S register write with its constant args
@@ -176,8 +230,8 @@ GUI is fine too: open `work/ghidra/d878.gpr` while the service is stopped.
   (function names), `functions.txt` (exact function boundaries), `globals.txt` (RAM variable
   names/types) and `comments.txt`. Your local Ghidra project is rebuilt from them, so everyone's
   project is identical. After renaming, run `tools/names_snapshot.py` (writes names + functions);
-  name globals with `tools/glob.py` (applies live and updates `globals.txt`; after a `git pull`,
-  `tools/glob.py --apply` brings your project up to date); export
+  name globals with `tools/glb.py` (applies live and updates `globals.txt`; after a `git pull`,
+  `tools/glb.py --apply` brings your project up to date); export
   comments with `ghidra_scripts/ExportComments.java`.
 - **Skipping the bootstrap:** `scripts/project_pack.sh export` writes the analyzed project as a
   `.gzf`; the other person runs `scripts/project_pack.sh import file.gzf`. A `.gzf` contains the
