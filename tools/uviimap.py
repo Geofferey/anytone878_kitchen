@@ -34,6 +34,7 @@ A wrong address is worse than a missing one -- it silently patches the wrong ins
 anything that fails these is reported unmapped rather than guessed at.
 """
 import collections
+import hashlib
 import struct
 import sys
 from pathlib import Path
@@ -451,6 +452,165 @@ def map_globals(mapping, funcs, uv, uvii, window=0x200):
         if how == "SUSPECT":
             print("    SUSPECT %08x %s" % (g, want[g]))
     return verdict
+
+
+def nearest_delta(addr, mapping, funcs):
+    """The delta of the mapped function nearest below addr, and the distance to it.
+
+    Literal pools sit just after the code that uses them and are *not* inside any recorded function
+    body, so containing() cannot see them. They still move with their neighbourhood, which is what
+    makes a pool word mappable at all.
+    """
+    best = None
+    for entry, rs in funcs:
+        if entry not in mapping:
+            continue
+        lo = rs[0][0]
+        if lo <= addr and (best is None or lo > best[0]):
+            best = (lo, mapping[entry][1], entry)
+    if best is None:
+        return None, None, None
+    return best[1], addr - best[0], best[2]
+
+
+def map_ram_addr(addr, max_dist=0x400):
+    """A RAM address on the UV -> the UVII one, by consensus of its literal-pool occurrences.
+
+    Every place the code mentions the address is a vote: shift that pool word by the delta of the
+    code next to it and read what the UVII image has there. Needed because most RAM globals never
+    appear in a function body -- and because `pc_buf` really does move, which a per-function scan
+    missed entirely.
+
+    -> (uvii_addr, votes, total) or (None, 0, total) when there is no agreement.
+    """
+    uv, uvii = load("uv"), load("uvii")
+    mapping, funcs = load_map()
+    needle = struct.pack("<I", addr)
+    tally = collections.Counter()
+    total = 0
+    i = 0
+    while True:
+        i = uv.find(needle, i)
+        if i < 0:
+            break
+        pos, i = BASE + i, i + 1
+        if pos % 4:
+            continue
+        total += 1
+        d, dist, _ = nearest_delta(pos, mapping, funcs)
+        if d is None or dist is None or dist > max_dist:
+            continue
+        o = pos + d - BASE
+        if 0 <= o + 4 <= len(uvii):
+            w = struct.unpack_from("<I", uvii, o)[0]
+            if RAM_LO <= w <= RAM_HI:
+                tally[w] += 1
+    if not tally:
+        return None, 0, total
+    top, n = tally.most_common(1)[0]
+    # a clear majority, and no serious rival: a RAM address that is wrong is silent at build time
+    if n < 2 or (len(tally) > 1 and tally.most_common(2)[1][1] * 2 > n):
+        return None, n, total
+    return top, n, total
+
+
+_LOADED = None
+
+
+def load_map(force=False):
+    """(mapping, funcs), cached in out/ so a build does not pay for rebuilding it.
+
+    The cache is keyed on both stock images and on this file, so editing the matcher or swapping a
+    firmware file invalidates it rather than silently serving a stale map.
+    """
+    global _LOADED
+    if _LOADED and not force:
+        return _LOADED
+    names, funcs = parse_annotations()
+    NAMES.update(names)
+    path = hcfg.OUT / "uvii_map.cache"
+    key = "# uviimap %s %s %s" % (hcfg.MODELS["uv"]["sha256"]["CDD"][:16],
+                                  hcfg.MODELS["uvii"]["sha256"]["CDD"][:16],
+                                  hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
+    mapping = None
+    if path.exists() and not force:
+        lines = path.read_text().splitlines()
+        if lines and lines[0] == key:
+            mapping = {}
+            for line in lines[1:]:
+                a, b, d = line.split()
+                mapping[int(a, 16)] = (int(b, 16), int(d), "cached")
+    if mapping is None:
+        mapping = build(load("uv"), load("uvii"), funcs)[0]
+        hcfg.OUT.mkdir(parents=True, exist_ok=True)
+        path.write_text(key + "\n" + "".join("%08x %08x %d\n" % (a, v[0], v[1])
+                                             for a, v in sorted(mapping.items())), newline="\n")
+    _LOADED = (mapping, funcs)
+    return _LOADED
+
+
+def port_addr(addr, what="address"):
+    """A UV code address -> the UVII one, via the function that contains it."""
+    mapping, funcs = load_map()
+    e = containing(addr, funcs)
+    if e is None:
+        raise SystemExit("uviimap: cannot port %s %#x: no recorded function covers it" % (what, addr))
+    if e not in mapping:
+        raise SystemExit("uviimap: cannot port %s %#x: %s is unmapped"
+                         % (what, addr, NAMES.get(e, "%08x" % e)))
+    return addr + mapping[e][1]
+
+
+def port_symbols(fw):
+    """{name: (addr, is_function)} for the UV -> the same for the UVII.
+
+    Functions move with their body. RAM globals are left where they are, but only after checking:
+    map_globals showed nothing below 0x2000b198 moves and the movement above it is the DMR/SCT3258
+    data area, so a global that *is* in a moved page must not be handed out silently.
+    """
+    mapping, funcs = load_map()
+    moved_lo = 0x2000B198                       # measured; see map_globals()
+    out = {}
+    for name, (addr, is_fn) in fw.items():
+        if is_fn:
+            e = containing(addr, funcs)
+            if e is None or e not in mapping:
+                continue                        # unmapped: a mod referencing it will fail to link
+            out[name] = (addr + mapping[e][1], True)
+        else:
+            if RAM_LO <= addr <= RAM_HI and addr >= moved_lo:
+                continue                        # in the region that moves: must be re-derived first
+            out[name] = (addr, False)
+    return out
+
+
+def port_hook(site, orig_hex):
+    """(site, orig) for the UV -> (site, orig) for the UVII, same call verified.
+
+    The bytes change whenever the branch's own offset does, so they are read out of the UVII image
+    rather than reused. If the site is a branch, its target must be the UVII equivalent of the UV
+    target -- that is what proves the hook still lands on the same call and not merely at the same
+    offset into a function that has changed shape.
+    """
+    uv, uvii = load("uv"), load("uvii")
+    mapping, funcs = load_map()
+    orig = bytes.fromhex(orig_hex)
+    if uv[site - BASE:site - BASE + len(orig)] != orig:
+        raise SystemExit("uviimap: hook %#x: orig %s is not what the UV image holds" % (site, orig_hex))
+    new_site = port_addr(site, "hook site")
+    new_orig = uvii[new_site - BASE:new_site - BASE + len(orig)]
+    t_uv, k_uv = decode_bl(uv, site)
+    if t_uv is not None:
+        t_ui, k_ui = decode_bl(uvii, new_site)
+        if k_ui != k_uv:
+            raise SystemExit("uviimap: hook %#x -> %#x: %s became %s" % (site, new_site, k_uv, k_ui))
+        callee = containing(t_uv & ~1, funcs)
+        if callee is not None and callee in mapping:
+            want = (t_uv & ~1) + mapping[callee][1]
+            if (t_ui & ~1) != want:
+                raise SystemExit("uviimap: hook %#x -> %#x calls %08x, expected %08x (%s)"
+                                 % (site, new_site, t_ui & ~1, want, NAMES.get(callee, "?")))
+    return new_site, new_orig.hex()
 
 
 def order_violations(mapping):
