@@ -44,6 +44,7 @@ static void tnc_on_frame(const uint8_t *buf, uint32_t n);
 #define KEY_TIMEOUT  300u                   /* p3 loops (10 ms): rf task never built our frame */
 #define SEND_TIMEOUT 3000u                  /* p3 loops: AFSK end never seen */
 #define USB_WAIT     20u                    /* p3 loops to wait for the previous IN packet */
+#define RLEN_STALL   200u                   /* p3 loops: OUT bytes that never drain, see usb_watchdog */
 #define NROWS 16u
 #define BOOT_LOOPS   100u                   /* p3 loops after boot before a saved TNC mode is restored */
 
@@ -71,6 +72,9 @@ struct tnc {
     uint8_t  txbuf[TXMAX];
     uint8_t  kraw[MAXF];
     uint32_t ostime;                        /* OSTime at the last p3 step: going backwards = reboot */
+    /* Appended, not inserted: tools/kiss.py reads this struct at fixed offsets up to 0x47. */
+    uint8_t  usb_up, armed_def;             /* link was configured; we owe the OUT endpoint an arm */
+    uint16_t stall;                         /* p3 loops rlen has been stuck, see usb_watchdog */
 };
 #define TOFF ((sizeof(struct state) + 7u) & ~7u)
 #define TN ((struct tnc *)(MOD_RAM + TOFF))
@@ -141,10 +145,13 @@ static uint32_t rec_hash(const uint8_t *r)  /* RX/TX freq + record bytes after t
 static void decoder_reset(struct tnc *t)
 {
     t->kin = K_HUNT;
+    t->kesc = 0;
     t->rlen = 0;
     if (t->tstate == T_READY)
         t->tstate = T_IDLE;
     t->klen = 0;
+    t->kph = 0;                             /* else the next outbound frame skips its leading FEND */
+    t->usb_wait = 0;
 }
 
 static void retune(void)
@@ -290,8 +297,55 @@ void tnc_rx_arm(void *h)
         t->rlen = (uint16_t)(n > 64 ? 64 : n);
     }
     drain(t);
-    if (!t->rlen || !t->on)
+    if (!t->rlen || !t->on) {
+        t->armed_def = 0;
         usb_cdc_rx_arm(h);                  /* else: the host waits (NAK) until the frame is sent */
+    } else {
+        t->armed_def = 1;                   /* we owe an arm; usb_watchdog pays it if we are not called again */
+    }
+}
+
+/* Recover the OUT endpoint without being called. p3 runs every 10 ms whatever the USB is doing.
+ *
+ * Leaving the endpoint unarmed while a frame waits for the channel is the flow control, but the
+ * only thing that re-arms it is another call to tnc_rx_arm -- which happens solely because the
+ * stock loop keeps calling the hook (usb_rx_done stays 1). RF getting into the USB link breaks
+ * that assumption: the hook stops being called, nothing re-arms, the host NAKs for ever, and the
+ * TNC has to be switched off and on to come back. Two ways out, both from here:
+ *   - the link dropped and came back (usb_dev_state leaves and re-enters 3), so a half-received
+ *     frame is discarded and the endpoint re-armed once;
+ *   - pending bytes that never drain are given a bounded life and then thrown away.
+ * Arming is only ever done when this code knows the endpoint is not armed, so it cannot double-arm
+ * an endpoint the stock stack owns.
+ */
+static void usb_watchdog(struct tnc *t)
+{
+    uint32_t up = usb_dev_state == 3;
+    if (up != t->usb_up) {
+        t->usb_up = (uint8_t)up;
+        decoder_reset(t);                   /* a half-received frame must not outlive the link */
+        t->stall = 0;
+        if (up)
+            t->armed_def = 1;
+    }
+    if (!t->on || !up)
+        return;
+    if (t->rlen) {
+        if (++t->stall > RLEN_STALL) {      /* never drained: drop it rather than block the host */
+            t->rlen = 0;
+            t->kin = K_HUNT;
+            t->kesc = 0;
+            t->rx_drop++;
+            t->stall = 0;
+            t->armed_def = 1;
+        }
+    } else {
+        t->stall = 0;
+    }
+    if (t->armed_def && !t->rlen) {
+        t->armed_def = 0;
+        usb_cdc_rx_arm(usb_cdc_handle);
+    }
 }
 
 static void kiss_out(struct tnc *t)
@@ -422,6 +476,7 @@ void tnc_p3(void)
     }
     kiss_out(t);
     tx_step(t);
+    usb_watchdog(t);                        /* after tx_step: a finished TX frees rlen to drain */
     radio_quiesce_for_pc();
 }
 

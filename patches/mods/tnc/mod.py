@@ -253,6 +253,44 @@ def test(e, m, fw):
     assert e.r32(m["ram"] + e.read(m["ram"], m["ram_len"]).find(b"TNC1") + 68) == drops + 1
     e.w32(fw["tx_freq_a"], 14439000)
 
+    # --- USB recovery: the endpoint comes back without tnc_rx_arm ever being called again.
+    # This is the RF-into-the-USB case. The arm is deliberately withheld while a frame waits, and
+    # the only thing that pays it back is another call to the hook -- so if the hook stops being
+    # called the host NAKs for ever. p3 has to be able to recover on its own.
+    T_SENDING, TSTATE = 3, 5                       # tstate is at +5 (tools/kiss.py reads it there)
+    # usb_watchdog arms with the real symbol, so the expected handle is this model's address --
+    # not the module-level HANDLE, which is a UV constant the other calls merely pass through.
+    H = fw["usb_cdc_handle"]
+    e.w8(fw["usb_dev_state"], 3)
+    e.call(s["tnc_p3"])
+    st = tn()
+    # (a) link drops and returns: half-received frame discarded, endpoint armed exactly once
+    e.w8(st + TSTATE, T_SENDING)                   # drain() refuses while TX is in flight
+    assert not out_packet(kiss(0x00, t1)), "a frame that cannot drain must withhold the arm"
+    arms.clear()
+    e.w8(fw["usb_dev_state"], 0)                   # RF glitch: device unconfigured
+    e.call(s["tnc_p3"])
+    assert not arms, "nothing to arm while the link is down"
+    e.w8(fw["usb_dev_state"], 3)                   # re-enumerated
+    e.call(s["tnc_p3"])
+    assert arms == [H], "p3 must re-arm the endpoint after the link returns, got %r" % (arms,)
+    arms.clear()
+    e.call(s["tnc_p3"])
+    assert not arms, "and must not arm twice"
+    # (b) pending bytes that never drain are dropped after RLEN_STALL loops, then armed
+    e.w8(st + TSTATE, T_SENDING)
+    assert not out_packet(kiss(0x00, t1)), "withheld again"
+    arms.clear()
+    for _ in range(199):
+        e.call(s["tnc_p3"])
+    assert not arms, "must not give up before the stall timeout"
+    for _ in range(3):
+        e.call(s["tnc_p3"])
+    assert arms == [H], "stalled OUT bytes must be dropped and the endpoint armed, got %r" % (arms,)
+    e.w8(st + TSTATE, 0)
+    e.w8(fw["usb_dev_state"], 3)
+    arms.clear()
+
     # --- menu icon: stock draw first, then our 16x16 over our row's slot (both backgrounds); others untouched
     import modemu
     from unicorn.arm_const import UC_ARM_REG_SP
@@ -336,4 +374,6 @@ def test(e, m, fw):
     e.call(s["tnc_rx_arm"], HANDLE)
     assert arms == [HANDLE] and e.r32(fw["usb_rx_pending_len"]) == 8, "TNC off: stock link untouched"
     return r + "; TNC: menu row on the real vis->ID map (ana/dig, BT), RX->KISS (escapes, 300 B frame), " \
-        "KISS->CSMA->stock prepare+bit pump->HDLC == frame+FCS (2 packets, TXDELAY), freq/preamble restored, offset refused, icon, EXIT; mode: dual watch/digital off and back, persisted, restored at boot, status row"
+        "KISS->CSMA->stock prepare+bit pump->HDLC == frame+FCS (2 packets, TXDELAY), freq/preamble restored, offset refused, icon, EXIT; " \
+        "USB recovery: p3 re-arms the OUT endpoint after a link drop and after stalled OUT bytes, never twice; " \
+        "mode: dual watch/digital off and back, persisted, restored at boot, status row"
