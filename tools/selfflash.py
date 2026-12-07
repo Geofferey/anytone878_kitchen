@@ -50,7 +50,7 @@ def build(base):
     """Compile + link the flasher at `base` -> (blob, entry address with Thumb bit)."""
     with tempfile.TemporaryDirectory() as tmp:
         o = Path(tmp) / "flasher.o"
-        subprocess.run(["clang", *CFLAGS, "-c", str(SRC), "-o", str(o)], check=True)
+        subprocess.run([hcfg.CLANG, *CFLAGS, "-c", str(SRC), "-o", str(o)], check=True)
         blob, syms = elflink.link(o.read_bytes(), base, {})
     return blob, syms["flasher_entry"]
 

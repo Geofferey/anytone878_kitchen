@@ -62,6 +62,7 @@ MAGIC = b"D878MODS"
 FORMAT = 1
 MAX_MODS = (CODE0 - AREA - 16) // 32
 RAM0, RAM_END = 0x20015720, 0x20018000
+CLANG = hcfg.CLANG                  # clang 14 if installed; see hcfg (D878_CLANG overrides)
 CFLAGS = ["--target=thumbv7em-none-eabi", "-mcpu=cortex-m4", "-mthumb", "-mfloat-abi=soft", "-Os",
           "-ffreestanding", "-fno-builtin", "-fomit-frame-pointer", "-nostdlib", "-fno-common", "-fno-pic",
           "-fno-unwind-tables", "-fno-asynchronous-unwind-tables", "-fno-exceptions",
@@ -104,7 +105,7 @@ def compile_mod(m, tmp):
         m.prebuild(gen)
     for src in m.SOURCES:
         o = Path(tmp) / (m.NAME + "_" + Path(src).stem + ".o")
-        subprocess.run(["clang", *CFLAGS, "-I", str(MODS), "-I", str(gen), "-DMOD_RAM_SIZE=%du" % m.RAM,
+        subprocess.run([CLANG, *CFLAGS, "-I", str(MODS), "-I", str(gen), "-DMOD_RAM_SIZE=%du" % m.RAM,
                         "-c", str(m.DIR / src), "-o", str(o)], check=True)
         objs.append(o)
     if len(objs) != 1:

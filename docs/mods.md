@@ -12,7 +12,10 @@ tools/flash.py out/D878UV_V4.00_base+capture   # add selfflash to the build to k
 tools/radio.py mods                      # what a running radio has installed
 ```
 
-Needs `clang` (the system clang 14 works; it only compiles, the harness links).
+Needs **clang 14** (`apt install clang-14`; it only compiles, the harness links). The version
+matters: the sha256s `scripts/selftest.sh` pins are clang 14's output, and another version compiles
+the same C into different bytes, so every mod image changes hash. `hcfg.CLANG` prefers `clang-14`
+when it is installed and falls back to plain `clang`; `D878_CLANG` overrides it.
 
 ## Where mods live
 
@@ -37,7 +40,7 @@ patches/mods/<name>/
 
 - **Firmware access by name.** `patches/mods/fw.h` declares firmware functions and globals; the
   builder resolves each name from `annotations/names.txt` / `globals.txt`. To use something new,
-  name it in Ghidra (`tools/ren.py`, `tools/glob.py`), then declare it in `fw.h`.
+  name it in Ghidra (`tools/ren.py`, `tools/glb.py`), then declare it in `fw.h`.
 - **State** goes in the mod's RAM slice: `MOD_RAM` … `MOD_RAM_END`, typically
   `#define S ((volatile struct state *)MOD_RAM)`. No writable C globals (the build refuses them).
   The slice isn't cleared at boot; initialise it yourself.

@@ -5,9 +5,11 @@ Every tool imports this instead of hard-coding locations. Overrides via environm
   D878_FW_DIR    directory holding the stock firmware files (default: <root>/firmware)
   D878_API       base URL of scripts/ghidra_serve.py's API (default: http://127.0.0.1:8081/)
   D878_PORT      radio serial port (default: /dev/ttyACM0)
+  D878_CLANG     C compiler for mods/dbg_fast/the flasher (default: clang-14 if installed, else clang)
   GHIDRA_INSTALL_DIR  Ghidra 12.x install (used by the shell scripts / service)
 """
 import os
+import shutil
 from pathlib import Path
 
 ROOT = Path(os.environ.get("D878_ROOT", Path(__file__).resolve().parent.parent))
@@ -18,6 +20,13 @@ CACHE = WORK / "cache"              # decompile cache (tools/dump.py), menu map 
 ANNOT = ROOT / "annotations"        # names.txt / globals.txt: the shared RE knowledge
 API = os.environ.get("D878_API", "http://127.0.0.1:8081/")
 PORT = os.environ.get("D878_PORT", "/dev/ttyACM0")
+
+# C compiler for the mods, dbg_fast and the self-flasher. The pinned sha256s in
+# scripts/selftest.sh are clang 14's output: another version compiles the same C into different
+# bytes, so every image built from C changes hash and the selftest fails while nothing is wrong.
+# Prefer the pinned version when installed (apt install clang-14 — in Ubuntu 22.04 and 24.04 alike,
+# even though 24.04's default `clang` is 18), else fall back to whatever `clang` is.
+CLANG = os.environ.get("D878_CLANG") or (shutil.which("clang-14") and "clang-14") or "clang"
 
 BASE = 0x08004000                   # app load address (16 KB bootloader below, not in the update file)
 CODE_END = 0x080A0000               # code below, strings/menus/tables above
