@@ -16,7 +16,7 @@ Debug-patch commands (firmware built by patches/mkpatch_debug.py; work in normal
   radio.py screen                   print screen ID / menu node / path
   radio.py mods                     list the mods installed in the mod area (patches/modbuild.py images)
 """
-import sys, os, time, struct, argparse, fcntl, termios
+import sys, os, time, struct, argparse
 import serial
 
 import hcfg
@@ -25,22 +25,73 @@ PORT = hcfg.PORT
 ACK = 0x06
 MOD_AREA = 0x080E7800   # patches/modbuild.py header
 
+# POSIX-only bits, isolated here so the host tools also run on Windows against a COM port
+# (D878_PORT=COM14). Three things differ and nothing else does:
+#  - the port lock. On Windows a COM port opens exclusively anyway, so the advisory lock is
+#    belt-and-braces; msvcrt.locking gives the same "another tool already has it" answer.
+#  - waiting for the port to come back after a reboot. There is no device node to os.access, so
+#    the only portable probe is to try opening it.
+#  - termios.error, which only ever appears in an `except` tuple.
+if os.name == "nt":
+    import msvcrt
+    from serial.tools import list_ports
+
+    def port_lock(fh):
+        try:
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            raise SystemExit("radio port busy (out/.radio.lock held)")
+
+    def port_ready(port):
+        # Enumerate rather than open. Opening a CDC port asserts DTR/RTS, so probing by
+        # open-and-close once a second would knock the radio about ~30 times while it is booting.
+        return any(p.device.upper() == port.upper() for p in list_ports.comports())
+
+    PORT_ERRORS = (OSError, serial.SerialException)
+else:
+    import fcntl
+    import termios
+
+    def port_lock(fh):
+        try:
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("radio port busy (out/.radio.lock held)")
+
+    def port_ready(port):
+        return os.access(port, os.R_OK | os.W_OK)
+
+    PORT_ERRORS = (OSError, serial.SerialException, termios.error)
+
+
+def open_port(port, timeout, wait=30, phrase="did not come up"):
+    """Wait for the port, then open it, retrying each second.
+
+    END and a flash both reboot the radio, so the device goes away and comes back: udev permissions
+    on Linux, USB re-enumeration on Windows. Either way there is a window where the port is already
+    listed but not yet openable, so being ready is not enough -- the open has to be retried too.
+    """
+    err = None
+    for _ in range(wait):
+        if port_ready(port):
+            try:
+                s = serial.Serial(port, 115200, timeout=timeout)
+                s.reset_input_buffer()
+                return s
+            except PORT_ERRORS as e:
+                err = e
+        time.sleep(1)
+    raise IOError("radio port %s %s within %d s%s" % (port, phrase, wait, ": %s" % err if err else ""))
+
 
 class Radio:
     def __init__(self, port=PORT, timeout=1.0):
         # single user of the port at a time (dump vs. debug sessions)
         hcfg.OUT.mkdir(exist_ok=True)
         self.lock = open(hcfg.OUT / ".radio.lock", "w")
-        try:
-            fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
-            raise SystemExit("radio port busy (out/.radio.lock held)")
+        port_lock(self.lock)
         self.lock.write(str(os.getpid())); self.lock.flush()
-        for _ in range(30):  # after END the radio reboots; wait for udev perms
-            if os.access(port, os.R_OK | os.W_OK): break
-            time.sleep(1)
-        self.s = serial.Serial(port, 115200, timeout=timeout)
-        self.s.reset_input_buffer()
+        self.s = open_port(port, timeout)
         self.in_session = False
 
     def xfer(self, data, n=None, wait=0.5):
@@ -89,17 +140,8 @@ class Radio:
             self.s.close()
         except Exception:
             pass
-        port = self.s.port
-        for _ in range(wait):
-            if os.access(port, os.R_OK | os.W_OK):
-                try:
-                    self.s = serial.Serial(port, 115200, timeout=self.s.timeout)
-                    self.s.reset_input_buffer()
-                    return
-                except (OSError, serial.SerialException, termios.error):
-                    pass
-            time.sleep(1)
-        raise IOError("radio port %s did not come back within %d s" % (port, wait))
+        # "did not come back" is matched by tools/aprscap.py's retry loop: keep the wording
+        self.s = open_port(self.s.port, self.s.timeout, wait, "did not come back")
 
     # ---- debug patch (dbg_hook @0x080065C8) ----
     def peek(self, addr, n):
