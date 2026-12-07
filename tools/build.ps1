@@ -37,7 +37,9 @@
 #   -SkipSetup       assume the environment is ready and run the build alone (a fast rebuild)
 #   -Here            run in this console instead of a new window, for a script or CI. sudo cannot prompt in this
 #                    mode, so run -Setup once in a window first
-#   -CloseWhenDone   do not wait for a key before the window closes
+#   -CloseWhenDone   let the window close by itself instead of waiting for a key. For a script or
+#                    CI only: interactively the whole point is that the end of the build stays on
+#                    screen, so by default the window waits
 #   -AI              the ordinary window, and every line of it also written to out/build-<command>.log, so the run
 #                    can be read back whole (by an agent, or by you after the window is gone) while the window still
 #                    shows it live. out/ is git ignored. Nothing about the window changes
@@ -355,16 +357,19 @@ finish() {
 	else
 		printf '%s=== FAILED (exit %s) ===%s\n' "$red" "$rc" "$off"
 	fi
+	# The window must not vanish on its own: a build you cannot read the end of is a build you have to
+	# run again. Any single key will do, so there is nothing to notice or get right.
 	if [ "$KEEP_OPEN" -eq 1 ]; then
 		echo
-		printf 'Press Enter to close this window... '
+		printf 'Press any key to close this window... '
 		# From the console itself, not stdin: stdin here is not always a terminal, and read then takes the
 		# end of it for an answer and the window shuts before it can be read
 		if [ -r /dev/tty ]; then
-			read -r _ignored < /dev/tty || true
+			read -rsn1 _ignored < /dev/tty || read -r _ignored < /dev/tty || true
 		else
-			read -r _ignored || true
+			read -rsn1 _ignored || read -r _ignored || true
 		fi
+		echo
 	fi
 	exit "$rc"
 }
