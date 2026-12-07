@@ -89,6 +89,98 @@ Every Bluetooth path that reads `aprs_board_present` (`bt_power_apply`, `aprs_bo
 first checks `bt_module_ok == 1`. On a radio with no module, forcing `aprs_board_present = 1`
 therefore only unhides the APRS UI.
 
+## The BHT board and its Bluetooth chip
+
+From the vendor update files (`BHT_BOARD_H_V2.00_20230417` = `APRS_REC_HT.bin`,
+`BHT_BOARD_V2.00_M_20230923` = `APRS_REC.bin`, tag `A-BOARD V200`, and
+`B707_Audio_AGHF_ET12_QX-V10046.bin`). Read on a D878UVII that has the board fitted:
+`bt_module_ok = 1`, `aprs_board_present = 1`, `bt_rxbuf` holding `~APRS:`.
+
+There are **two** processors out there, not one:
+
+    radio  --UART4--> BHT board (Cortex-M, 12 KB at 0x2000) --UART--> B707 BT chip (Broadcom)
+
+The board's own image is `APRS_REC`: it demodulates APRS and pushes frames up. Its byte sender
+(`0x4a7e`) takes a **UART index in r0**, and `0x47b8` walks a table of exactly two UART descriptors
+at `0x20000060` (20 bytes each). Port **1 is the radio** — `+APRS:` (`0x4844`) and the `~`-framed
+AX.25 body (`0x4818`) both go out with r0=1. Port **0 is the BT chip**.
+
+### What the board accepts that the radio never sends
+
+The radio only ever sends `AT+BTON`, `AT+BTOFF`, `ATEST=1` and `AT+VER?`. The board also parses:
+
+| command | effect |
+|---|---|
+| `AT+DATA` (7 chars) | mode byte `0x2000003d` = 1 |
+| `AT+ADATA` (8 chars) | mode byte = 2 |
+| `AT+WIDE=` | not traced; on an APRS board, most likely the AFSK/filter width |
+
+In mode 1 the board reads a **two-digit decimal length** at character positions 12–13 (positions
+7–11 are not yet identified), buffers the payload into a 512-byte ring at `0x200007ee`, and commits
+it at `0x4020` into a **20-slot queue** (start/end offset arrays at `0x200009ee` / `0x20000a16`,
+message counter `0x20000034`). The drain at `0x4600` copies the message out and writes it byte by
+byte to **port 0** — i.e. straight at the BT chip, uninterpreted.
+
+So `AT+DATA` is a transparent relay to the chip. Its intended use is very likely delivering chip
+firmware (the radio has a UART4↔USB passthrough mode documented for exactly that, `screen_id` 0x14),
+but the relay itself is agnostic: whatever bytes go in come out of the chip's UART.
+
+Replies come back the other way as `+DATA` / `+ADATA` lines on port 1. **The radio firmware does not
+parse those** — `bt_parse_at_response` knows `+APRS:`, `+CONN`, `+PTT…`, `+VER` and nothing else —
+so reading them needs a mod hooking `bt_uart4_rx_byte`.
+
+### The B707 chip
+
+A Broadcom-based dual-mode module running Audio Gateway / Hands-Free firmware. Its commands are
+`AT<name>:` (format string `AT%s:`) and it ships a help table, so the vocabulary is readable
+straight out of the image:
+
+    +HELP Help                 +SCAN    Scan BR dev        +DATA    LE Data
+    +VER  Firmware Version     +LESCAN  Scan LE dev        +PTTNAME Get PTT Name
+    +MAC  MAC Address          +CONN    Connect BR Dev     +PTTBATT Get PTT Battery value
+    +DNAME BR/EDR Name         +DISC    Disconnect BR Dev  +PTTLPMT Set/get PTT LPM Time
+    +LENAME LE Name            +LEDISC  Disconnect LE Dev  +AGHF    Set/get AG or HF
+    +URATE Uart Baudrate       +PIN     Set pin code       +ADV     LE visable
+    +FC    Uart flow control   +ATEST   Audio Test         +HFDISCOVER Set HF discoverability
+    +SPKGAIN/+MICGAIN/+SPKEN/+MICEN/+AUTOCONN/+HFREQ
+
+It also has an **SPP server** (`BRCM SPP SERVER`, events `+SPCONN:%s,SPP Server` and
+`+SPDISC:…`), and emits the HFP/`+CIND:`/`+BRSF:`-class responses that go with the headset profile.
+The wireless PTT button is a BR device the chip pairs with and reports upward as `+PTTKEY` /
+`+PTT=P` / `+PTT=R`, which is what `bt_parse_ptt_key` 0x080739FE consumes.
+
+Note the name collision: the **board's** `AT+DATA` relays bytes one hop; the **chip's** `AT+DATA:`
+is described as "LE Data" and sends them over the air. They are different commands on different
+links.
+
+The vendor's `OTA _New tool_V3.0.apk` flashes the chip over **BLE GATT**, not SPP — it uses
+`BluetoothGatt*`/`startLeScan` with custom service UUIDs (`258EAFA5-E914-47DA-95CA-C5AB0DC85B11`,
+`347f7608-…`, `92e86c7a-…`, `9e5d1e47-…`, `e3dd50bf-…`) and classes `OtaBluetooth`, `OtaUpgrader`,
+`OtaUpgraderMCU`. There is no SPP UUID or `createRfcommSocket` anywhere in it. So the phone reaches
+the chip directly and the board UART is not the flashing path the app uses.
+
+### Could a TNC run over Bluetooth?
+
+Every hop is accounted for, and nothing so far rules it out:
+
+    radio mod --AT+DATA<len><payload>--> board --payload, raw--> chip --SPP or AT+DATA:--> host
+
+What would have to be settled first, in order of risk:
+1. The chip's data path: whether UART bytes are bridged transparently once `+SPCONN` reports an SPP
+   link, or whether data must be wrapped in the chip's own `AT+DATA:` (which the help calls LE,
+   not SPP).
+2. Positions 7–11 of the board's `AT+DATA` command.
+3. The 99-byte ceiling from the two-digit decimal length: a 332-byte AX.25 frame needs fragmenting
+   across the 20 queue slots.
+4. Whether a data link can be up at all while the chip runs AGHF firmware and the radio believes it
+   is doing headset duty.
+
+Worth knowing before chasing it: the problem that motivated this — RF off the radio crashing the
+USB link — turned out to be cable-dependent (a different USB adapter fixed it), and the `tnc` mod
+now recovers from a dropped link by itself (`usb_watchdog`). PTT from the host does not need the
+button either: `radio.py key 0x18` / `0x19` drive `ptt_press`/`ptt_release` over the debug channel,
+and `tools/txaudio.py` already streams audio from the PC and keys the radio (`docs/tx_audio.md`).
+
 ## Audio available to the MCU
 
 - ADC1 runs a continuous scan of ch10 (PC0 RX audio), ch11 (PC1 battery) and ch12 (PC2), DMA
@@ -301,5 +393,8 @@ On the air (2-hop digipeat heard back) via `tools/kiss.py`.
 
 ## Open questions
 - What "On(Mute)" changes (likely mutes the speaker while a frame is received).
-- Which modules answer `+APRS:` (D878UVII Plus BT/APRS board?), and whether the binary-protocol
-  module (`bt_probe`, 9600 baud) is a different part.
+- Which modules answer `+APRS:` — **answered for the D878UVII: the BHT board, `APRS_REC`** (see
+  above). Whether the binary-protocol module (`bt_probe`, 9600 baud) is a different part is still
+  open, and `bt_probe` is one of only two BT functions that do not map UV→UVII.
+- Positions 7–11 of the board's `AT+DATA` command, and what `AT+WIDE=` sets.
+- Whether the B707 bridges its UART to SPP transparently, or only carries data via `AT+DATA:` (LE).

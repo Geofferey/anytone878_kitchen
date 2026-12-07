@@ -14,3 +14,18 @@ copies and hash-checks the files the harness is built against:
 The packages come from the AnyTone distributors' download pages (e.g. BridgeCom's AnyTone 878
 support pages). Every address in `annotations/` and every patch targets these exact builds; other
 versions are rejected by hash.
+
+## Accessory firmware (optional, not hash-checked)
+
+Nothing in the harness needs these, and `get_firmware.py` ignores them, but they are what
+`docs/aprs.md` "The BHT board and its Bluetooth chip" was reverse engineered from. Drop them here if
+you have them:
+
+| File | What it is |
+|---|---|
+| `BHT_BOARD_H_V2.00_*.CDD/.CDI/.spi` | BHT APRS board, HT variant — `APRS_REC_HT.bin`, Cortex-M at 0x2000 |
+| `BHT_BOARD_V2.00_M_*.CDD/.CDI/.spi` | same board, M variant — `APRS_REC.bin` |
+| `B707_Audio_AGHF_*.bin` | the board's Broadcom Bluetooth/audio chip, Audio Gateway + Hands-Free |
+| `OTA _New tool_*.apk` | vendor Android app that flashes the chip over BLE GATT |
+
+They are vendor material like the radio firmware, so they are git-ignored too.
