@@ -646,6 +646,16 @@ def map_ram_via_insn(addr):
 _RAM = None
 
 
+def _annot_hash():
+    """The annotation files both caches derive from. Without these in the key, adding a name to
+    globals.txt or functions.txt silently keeps serving the old map -- which shows up as a mod
+    failing to link against a symbol that is plainly there."""
+    h = hashlib.sha256()
+    for n in ("names.txt", "functions.txt", "globals.txt"):
+        h.update((hcfg.ANNOT / n).read_bytes())
+    return h.hexdigest()[:16]
+
+
 def ram_map(force=False):
     """{uv RAM address: (uvii address, how, votes)} for every name in annotations/globals.txt.
 
@@ -664,9 +674,10 @@ def ram_map(force=False):
     uv, uvii = load("uv"), load("uvii")
     mapping, funcs = load_map()
     path = hcfg.OUT / "uvii_ram.cache"
-    key = "# uviimap-ram %s %s %s" % (hcfg.MODELS["uv"]["sha256"]["CDD"][:16],
-                                      hcfg.MODELS["uvii"]["sha256"]["CDD"][:16],
-                                      hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
+    key = "# uviimap-ram %s %s %s %s" % (hcfg.MODELS["uv"]["sha256"]["CDD"][:16],
+                                         hcfg.MODELS["uvii"]["sha256"]["CDD"][:16],
+                                         hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16],
+                                         _annot_hash())
     if path.exists() and not force:
         lines = path.read_text().splitlines()
         if lines and lines[0] == key:
@@ -771,9 +782,10 @@ def load_map(force=False):
     names, funcs = parse_annotations()
     NAMES.update(names)
     path = hcfg.OUT / "uvii_map.cache"
-    key = "# uviimap %s %s %s" % (hcfg.MODELS["uv"]["sha256"]["CDD"][:16],
-                                  hcfg.MODELS["uvii"]["sha256"]["CDD"][:16],
-                                  hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16])
+    key = "# uviimap %s %s %s %s" % (hcfg.MODELS["uv"]["sha256"]["CDD"][:16],
+                                     hcfg.MODELS["uvii"]["sha256"]["CDD"][:16],
+                                     hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:16],
+                                     _annot_hash())
     mapping = None
     if path.exists() and not force:
         lines = path.read_text().splitlines()

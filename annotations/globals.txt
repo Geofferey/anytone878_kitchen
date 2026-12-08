@@ -81,6 +81,7 @@
 # --- BT (UART4)
 2000AC04 bt_rxbuf               u8[200]  # UART4 line buffer, index bt_rx_len (<200)
 20000EAD bt_rx_len              u8
+20000EB0 uart4_rx_char          u8     # UART4_IRQHandler stores each received byte here, before any filtering. bt_rxbuf[bt_rx_len] gets it too, but bt_rx_line_byte only advances the index for lines starting +/O/E, so a rejected line overwrites itself in place
 20000EB3 bt_rx_hold             u8     # !=0: bt_uart4_rx_byte drops bytes (set while a frame is processed)
 20000EDC bt_module_ok           u8     # bt_board_probe got an answer
 20000F48 aprs_board_present     u8     # probe reply starts "APRS"; unhides Ana APRS Info / APRS Receive menus

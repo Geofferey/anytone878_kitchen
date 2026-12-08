@@ -24,8 +24,10 @@ extern volatile uint8_t  aprs_rx_frame_len;
 extern volatile uint8_t  aprs_rx_frame[300];
 extern volatile uint16_t aprs_tx_holdoff;
 extern volatile uint8_t  aprs_board_present;
+extern volatile uint8_t  uart4_rx_char;       /* the byte UART4_IRQHandler just received */
 
 /* functions */
+void bt_uart4_rx_byte(void);                 /* takes the byte from uart4_rx_char itself */
 void tim6_audio_zero_cross_period(void);
 void tim6_set_rate(uint32_t period, uint32_t prescaler);
 void TIM_Cmd(void *tim, int enable);

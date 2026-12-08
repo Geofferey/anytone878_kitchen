@@ -159,6 +159,34 @@ The vendor's `OTA _New tool_V3.0.apk` flashes the chip over **BLE GATT**, not SP
 `OtaUpgraderMCU`. There is no SPP UUID or `createRfcommSocket` anywhere in it. So the phone reaches
 the chip directly and the board UART is not the flashing path the app uses.
 
+### Reading what the board says: the uartsniff mod
+
+The board answers `AT+VER?`, `AT+BTON`, `AT+BTOFF`, `AT+DATA` and `AT+ADATA` itself and **passes
+everything else through to the B707**, so the radio can address both. Sending needs nothing new:
+
+    radio.py call uart4_send_byte 0x41        # one byte; tools/uart4.py does whole lines
+
+Reading is the problem. `UART4_IRQHandler` stores every byte in `uart4_rx_char` (0x20000EB0) and
+also at `bt_rxbuf[bt_rx_len]` — but `bt_rx_line_byte` only advances `bt_rx_len` for lines starting
+`+`, `O` or `E`, so any other line overwrites itself in place. Asking the chip for its help table
+returns `OK` and nothing else, because every descriptive line is discarded.
+
+`uartsniff` keeps the raw stream: one hook on `UART4_IRQHandler`'s `bl bt_uart4_rx_byte`
+(0x08072B6E; UVII 0x08072B72) copies each byte into a 1024-byte ring in mod RAM, then runs the stock
+handler unchanged. Hooked there rather than inside `bt_uart4_rx_byte`, which drops bytes while
+`bt_rx_hold` is set — exactly while a reply is being processed. It runs in the UART4 ISR, so it does
+no OS calls and no floating point.
+
+    patches/modbuild.py --model uvii tnc uartsniff     # independent hooks, they combine
+    tools/uart4.py ask "AT+VER?"                       # send a line, print the reply
+    tools/uart4.py watch 30                            # everything the board/chip says
+    tools/uart4.py dump                                # the ring as it stands
+
+What that established so far: `AT+VER?` → `+VER:APRSV200ET12_AQQX_V10034`, which is the board's
+version *and* the chip's, so the board queries the chip itself. The chip rejects colon forms with
+`+ERROR:2` and accepts bare `AT+HELP` with `OK`, so the `AT%s:` format string in its image is not
+the command syntax. Its real vocabulary is what `uart4.py watch` is for.
+
 ### Could a TNC run over Bluetooth?
 
 Every hop is accounted for, and nothing so far rules it out:
