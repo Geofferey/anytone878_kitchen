@@ -121,9 +121,10 @@ it at `0x4020` into a **20-slot queue** (start/end offset arrays at `0x200009ee`
 message counter `0x20000034`). The drain at `0x4600` copies the message out and writes it byte by
 byte to **port 0** — i.e. straight at the BT chip, uninterpreted.
 
-So `AT+DATA` is a transparent relay to the chip. Its intended use is very likely delivering chip
-firmware (the radio has a UART4↔USB passthrough mode documented for exactly that, `screen_id` 0x14),
-but the relay itself is agnostic: whatever bytes go in come out of the chip's UART.
+`AT+DATA` looked from the disassembly like a transparent relay to the chip. Driving it on real
+hardware says otherwise: it flushes the board's queue into the **APRS receive path, back to the
+radio**, and the payload sent does not appear in what comes out. Treat the port identification above
+as unconfirmed -- the one thing measured is that the data ends up at the radio, not at the chip.
 
 Replies come back the other way as `+DATA` / `+ADATA` lines on port 1. **The radio firmware does not
 parse those** — `bt_parse_at_response` knows `+APRS:`, `+CONN`, `+PTT…`, `+VER` and nothing else —
@@ -161,8 +162,9 @@ the chip directly and the board UART is not the flashing path the app uses.
 
 ### Reading what the board says: the uartsniff mod
 
-The board answers `AT+VER?`, `AT+BTON`, `AT+BTOFF`, `AT+DATA` and `AT+ADATA` itself and **passes
-everything else through to the B707**, so the radio can address both. Sending needs nothing new:
+The board parses AT commands itself. **It does not pass anything through to the B707** -- an
+earlier reading here said it did, inferred from `+ERROR` replies that turned out to be the board's
+own. Sending needs nothing new:
 
     radio.py call uart4_send_byte 0x41        # one byte; tools/uart4.py does whole lines
 
@@ -182,10 +184,28 @@ no OS calls and no floating point.
     tools/uart4.py watch 30                            # everything the board/chip says
     tools/uart4.py dump                                # the ring as it stands
 
-What that established so far: `AT+VER?` → `+VER:APRSV200ET12_AQQX_V10034`, which is the board's
-version *and* the chip's, so the board queries the chip itself. The chip rejects colon forms with
-`+ERROR:2` and accepts bare `AT+HELP` with `OK`, so the `AT%s:` format string in its image is not
-the command syntax. Its real vocabulary is what `uart4.py watch` is for.
+Measured on a fitted D878UVII with the sniffer running, which is ground truth rather than whatever
+`bt_rxbuf` happens to be showing:
+
+| sent | reply |
+|---|---|
+| `AT+VER?` | `+VER:APRSV200ET12_AQQX_V10034` -- board version **and** chip version |
+| `AT+BTON` / `AT+BTOFF` | `+BTON` / `+BTOFF` |
+| `AT`, `AT+MAC`, `AT+HELP`, `AT+WIDE=1` | `+ERROR:2` |
+| `ZZZZ` (not AT at all) | nothing, silently ignored |
+| `AT+DATA:` + 4 chars + NN + payload | a `+APRS:` line of ~200 stale bytes ending `~` |
+
+So `+ERROR:2` is the **board's** unknown-command error, and the only commands it honours are
+`AT+VER?`, `AT+BTON`, `AT+BTOFF` and the `AT+DATA`/`AT+ADATA` pair. `AT+DATA:` is accepted without
+error but acts as a **flush**: the board emits its queue into the APRS receive path, back to the
+radio. The payload we send does not appear in it, so the content is not ours to choose. Drop the
+colon and it errors, so the colon is part of the command.
+
+**Consequence: the B707's command interface is not reachable from the radio.** The chip's help table
+(`AT+HELP`, `AT+DATA:` "LE Data", the SPP server) is real, but nothing on the UART4 side carries a
+command to it, so a Bluetooth TNC cannot be driven this way. Patching the board to add a transparent
+bridge is the only route left -- it is wire-flashable with its bootloader below 0x2000, so the risk
+is low -- but that is a project, not a tweak, and the USB TNC already works.
 
 ### Could a TNC run over Bluetooth?
 
