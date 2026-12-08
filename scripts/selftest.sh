@@ -34,9 +34,9 @@ build "mods: baseline + aprs_rx" 65787cf648d531254c1f4536c68ead6256417ce63f22868
 build "mods: baseline + aprs_rx + scope" 860f55cff983d5eb18dc0f08d7c6e23578e1cdeb304f35d5547c1398f3370780 \
 	"$ROOT/out/D878UV_V4.00_base+aprs_rx+scope/D878UV_V4.00_base+aprs_rx+scope.bin" "$PY" "$ROOT/patches/modbuild.py" aprs_rx scope
 build "debug channel v2 (on r1) D878UVII" 86b9c9bcefbb89b3040be348ebcf0b9cb0c5bffd45940f6c8f073f9889aa0749 	"$ROOT/out/D878UVII_V4.00_bandunlock_r1_dbg2/D878UVII_V4.00_bandunlock_r1_dbg2.bin" "$PY" "$ROOT/patches/mkpatch_debug.py" uvii
-build "mods: baseline + tnc D878UVII (addresses from tools/uviimap.py)" 9ece8bb96faa8ec8f4e14b5b79f4a8e735dd98b28f6891a43c763491d0c28ebe 	"$ROOT/out/D878UVII_V4.00_base+tnc/D878UVII_V4.00_base+tnc.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc
+build "mods: baseline + tnc D878UVII (addresses from tools/uviimap.py)" de8214cac66310deb528fc13fbc2d575c3da8d3edff3940dc080dc996dd4e11e 	"$ROOT/out/D878UVII_V4.00_base+tnc/D878UVII_V4.00_base+tnc.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc
 build "mods: baseline + uartsniff D878UVII" 325746ea9b15a072032f2a67f358b32b5f9645598eb501976d47948ec1a3537f "$ROOT/out/D878UVII_V4.00_base+uartsniff/D878UVII_V4.00_base+uartsniff.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii uartsniff
-build "mods: baseline + tnc + uartsniff D878UVII (two mods, independent hooks)" 4de48df685725c1c005ad33ad11d066519784a51730229dfdf4caef35ebf0587 "$ROOT/out/D878UVII_V4.00_base+tnc+uartsniff/D878UVII_V4.00_base+tnc+uartsniff.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc uartsniff
+build "mods: baseline + tnc + uartsniff D878UVII (two mods, independent hooks)" c1009fcc90ab2ce6954770f4dbc68f49a548065eb83dccc8e81f84c4b7b54c6b "$ROOT/out/D878UVII_V4.00_base+tnc+uartsniff/D878UVII_V4.00_base+tnc+uartsniff.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc uartsniff
 check "uviimap: sites agree with bandunlock_sigs, 20 hooks port, map ordered, fw.h globals resolve" 	"$PY" -I "$ROOT/tools/uviimap.py" --selftest
 check "selfflash: flasher emulated (USB + flash controller models, both bank1 page sizes)" \
 	"$PY" "$ROOT/tools/selfflash.py" selftest

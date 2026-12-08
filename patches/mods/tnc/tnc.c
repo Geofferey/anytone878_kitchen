@@ -15,7 +15,8 @@
  *        frame in place of the stock one) on the main side's frequency, after p-persistent
  *        CSMA on the analog squelch (KISS P, SlotTime and TXDELAY honoured; until the host sends a
  *        TXDELAY the preamble is the APRS setting). Only when the main side is a pure analog channel
- *        with TX == RX (no repeater offset; dual watch may have the RF elsewhere); otherwise dropped. Full-length AX.25 both ways, so connected mode (BBS, Winlink) works.
+ *        that is NOT marked TX Prohibit (record +9 [6:5]) and has TX == RX (no repeater offset;
+ *        dual watch may have the RF elsewhere); otherwise dropped. Full-length AX.25 both ways, so connected mode (BBS, Winlink) works.
  *   USB  every non-debug OUT packet is KISS input; CPS programming doesn't work. The debug channel
  *        (exact D0/D1/D2 packets, served by the baseline before us) keeps working.
  *   Exit KISS SetHardware (cmd 6) with payload "EXIT": C0 06 45 58 49 54 C0. Return (0xFF) is
@@ -402,7 +403,13 @@ static void tx_step(struct tnc *t)
             t->tstate = T_IDLE;
             return;
         }
-        if (!cur_chan_rec || (cur_chan_rec[8] & 3) != 0 || tx_freq_a != rx_freq_a || !tx_freq_a) {
+        /* TX Prohibit is the user saying "never transmit here": Chan Set field 0x12, channel
+         * record +9 bits [6:5], 0 = Off, 1 = On. Honour it. A TNC keying a channel marked
+         * transmit-inhibited is the worst thing this mod could do, and the stock APRS TX path it
+         * borrows does not check. Anything other than 0 counts as prohibited -- failing safe is
+         * the only acceptable direction for this one. */
+        if (!cur_chan_rec || (cur_chan_rec[8] & 3) != 0 || (cur_chan_rec[9] & 0x60u) != 0
+                || tx_freq_a != rx_freq_a || !tx_freq_a) {
             t->tx_drop++;
             t->tstate = T_IDLE;
             return;

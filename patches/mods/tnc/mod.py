@@ -253,6 +253,29 @@ def test(e, m, fw):
     assert e.r32(m["ram"] + e.read(m["ram"], m["ram_len"]).find(b"TNC1") + 68) == drops + 1
     e.w32(fw["tx_freq_a"], 14439000)
 
+    # --- TX Prohibit (record +9 [6:5]): never key, whatever else is in order. Both non-zero
+    # encodings, because the field is two bits and only "Off" may transmit.
+    for bits in (0x20, 0x40, 0x60):
+        drops = e.r32(m["ram"] + e.read(m["ram"], m["ram_len"]).find(b"TNC1") + 68)
+        e.w8(REC + 9, bits)
+        posts.clear()
+        assert out_packet(kiss(0x00, t1))
+        for _ in range(5):
+            e.call(s["tnc_p3"])
+        assert 0x16 not in posts, "keyed on a TX Prohibit channel (+9 = %#02x)" % bits
+        assert e.r32(m["ram"] + e.read(m["ram"], m["ram_len"]).find(b"TNC1") + 68) == drops + 1
+    e.w8(REC + 9, 0)                              # Off again: and now it must key
+    posts.clear()
+    assert out_packet(kiss(0x00, t1))
+    for _ in range(40):
+        e.call(s["tnc_p3"])
+        if 0x16 in posts:
+            break
+    assert 0x16 in posts, "TX Prohibit Off must still transmit"
+    e.w8(tn() + 5, 0)                             # back to T_IDLE for the checks that follow
+    e.w8(fw["sig_seq_state"], 0)
+    posts.clear()
+
     # --- USB recovery: the endpoint comes back without tnc_rx_arm ever being called again.
     # This is the RF-into-the-USB case. The arm is deliberately withheld while a frame waits, and
     # the only thing that pays it back is another call to the hook -- so if the hook stops being
@@ -374,6 +397,6 @@ def test(e, m, fw):
     e.call(s["tnc_rx_arm"], HANDLE)
     assert arms == [HANDLE] and e.r32(fw["usb_rx_pending_len"]) == 8, "TNC off: stock link untouched"
     return r + "; TNC: menu row on the real vis->ID map (ana/dig, BT), RX->KISS (escapes, 300 B frame), " \
-        "KISS->CSMA->stock prepare+bit pump->HDLC == frame+FCS (2 packets, TXDELAY), freq/preamble restored, offset refused, icon, EXIT; " \
+        "KISS->CSMA->stock prepare+bit pump->HDLC == frame+FCS (2 packets, TXDELAY), freq/preamble restored, offset refused, TX Prohibit refused (all three non-zero encodings) and Off still transmits, icon, EXIT; " \
         "USB recovery: p3 re-arms the OUT endpoint after a link drop and after stalled OUT bytes, never twice; " \
         "mode: dual watch/digital off and back, persisted, restored at boot, status row"

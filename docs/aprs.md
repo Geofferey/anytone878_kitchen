@@ -407,8 +407,15 @@ talk-group list alone fills 0x2680000–0x28FFFFF (1000 entries per pair, 10 pai
 **TX path** (stock APRS AFSK, reused):
 1. The TX state machine (in `tnc_p3`) waits for `rf_tx_active`, `sig_seq_state` and `ana_sq_open`
    to clear, then for p-persistence.
-2. It checks the main side: `cur_chan_rec[8] & 3` must be 0 (pure analog) and `tx_freq_a` must
-   equal `rx_freq_a`. The `_a` variables are the main side, the `_b` ones the sub side.
+2. It checks the main side: `cur_chan_rec[8] & 3` must be 0 (pure analog), `cur_chan_rec[9] & 0x60`
+   must be 0 (**TX Prohibit off** — Chan Set field 0x12, record +9 [6:5], 0 = Off / 1 = On) and
+   `tx_freq_a` must equal `rx_freq_a`. The `_a` variables are the main side, the `_b` ones the sub
+   side. Anything else increments the TX drop counter and never keys.
+
+   The TX Prohibit check matters more than it looks: **the stock APRS TX path the mod borrows does
+   not test it**, so without this the TNC would happily key a channel the user had explicitly
+   marked transmit-inhibited — seen on real hardware before it was added. Any non-zero value in
+   those two bits refuses, because failing safe is the only acceptable direction.
 3. It sets `aprs_tx_freq_10hz` to `tx_freq_a` and `aprs_tx_restore_after` to 1, then calls
    `rf_cmd_post(0x16)`.
 4. `rf_cmd_apply_hi` → `rf_tx_aprs_afsk` (keys up on `aprs_tx_freq_10hz` with the APRS tone and
