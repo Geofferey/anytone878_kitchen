@@ -19,6 +19,10 @@
  *        dual watch may have the RF elsewhere); otherwise dropped. Full-length AX.25 both ways, so connected mode (BBS, Winlink) works.
  *   USB  every non-debug OUT packet is KISS input; CPS programming doesn't work. The debug channel
  *        (exact D0/D1/D2 packets, served by the baseline before us) keeps working.
+ *   Freq KISS SetHardware (cmd 6) with payload "FREQ<digits>", 10 Hz units, e.g. FREQ14439000 for
+ *        144.390 MHz: retunes the main side and zeroes its offset so TX == RX. VFO mode only (a
+ *        memory channel would mean editing the codeplug), RAM only, and still clamped to the
+ *        region's band plan by the stock retune path.
  *   Exit KISS SetHardware (cmd 6) with payload "EXIT": C0 06 45 58 49 54 C0. Return (0xFF) is
  *        ignored on purpose: apps send it when they close.
  *
@@ -46,6 +50,7 @@ static void tnc_on_frame(const uint8_t *buf, uint32_t n);
 #define SEND_TIMEOUT 3000u                  /* p3 loops: AFSK end never seen */
 #define USB_WAIT     20u                    /* p3 loops to wait for the previous IN packet */
 #define RLEN_STALL   200u                   /* p3 loops: OUT bytes that never drain, see usb_watchdog */
+#define HWXMAX       20u                    /* "FREQ" + up to 9 digits, with room to spare */
 #define NROWS 16u
 #define BOOT_LOOPS   100u                   /* p3 loops after boot before a saved TNC mode is restored */
 
@@ -76,6 +81,11 @@ struct tnc {
     /* Appended, not inserted: tools/kiss.py reads this struct at fixed offsets up to 0x47. */
     uint8_t  usb_up, armed_def;             /* link was configured; we owe the OUT endpoint an arm */
     uint16_t stall;                         /* p3 loops rlen has been stuck, see usb_watchdog */
+    uint8_t  hwx[HWXMAX];                   /* SetHardware payload; hw[4] is too short for FREQ */
+    /* FREQ counters, for peeking while debugging. Their offset depends on everything above, so
+     * find the struct by its magic and work from the C layout rather than assuming a number. */
+    volatile uint16_t freq_set;             /* accepted FREQ commands */
+    volatile uint16_t freq_rej;             /* refused: not VFO, transmitting, out of range, malformed */
 };
 #define TOFF ((sizeof(struct state) + 7u) & ~7u)
 #define TN ((struct tnc *)(MOD_RAM + TOFF))
@@ -133,6 +143,8 @@ static void tnc_on_frame(const uint8_t *buf, uint32_t n)       /* p14 */
 #define F_DW    0x02u                       /* S_DW holds a value to restore */
 #define F_MODE  0x04u                       /* the channel's mode bits ((flags >> 3) & 3) to restore */
 #define DW      0x2Du
+#define MAIN    0x2Cu                       /* radio_settings: main side (0 = A, 1 = B) */
+#define VFO_A   0x15u                       /* +0x15/+0x16: side A/B in VFO mode (1) or memory */
 
 static uint32_t rec_hash(const uint8_t *r)  /* RX/TX freq + record bytes after the mode byte */
 {
@@ -209,6 +221,55 @@ static void row_label(struct tnc *t)
 }
 
 /* Feed KISS bytes; stops right after a complete data frame (the frame then owns txbuf until sent). */
+/* KISS SetHardware "FREQ<digits>": retune the main side. Digits are 10 Hz units, as the firmware
+ * counts frequency everywhere else, so 144.390 MHz is "FREQ14439000".
+ *
+ * Some TNCs let the host choose the transmit frequency, and here it also removes the commonest
+ * reason the TX gate refuses: a channel programmed with a repeater offset. Writing the record's RX
+ * frequency and zeroing its offset makes the side simplex, so TX == RX by construction -- and the
+ * offset being zero means its sign bits do not matter.
+ *
+ * Only on a side in VFO mode. On a memory channel this would be editing that channel's record, and
+ * a later chan_rec_save_current would commit it to NAND: changing someone's codeplug from a packet
+ * command is not acceptable. In VFO mode it is the stock keypad path's own recipe and stays in RAM,
+ * so there is no NAND wear.
+ *
+ * The retune goes through sides_reload_freqs, hence freq_clamp_to_region, so the region's band plan
+ * still clamps it -- this cannot reach a frequency the radio would refuse from the keypad. TX
+ * Prohibit lives at record +9 and is not touched, so that gate still applies as well.
+ */
+static void set_freq(struct tnc *t, const volatile uint8_t *p, uint32_t n)
+{
+    uint8_t *rec = cur_chan_rec;
+    uint32_t f = 0, i;
+    if (!t->on || !rec || rf_tx_active || t->tstate != T_IDLE || n == 0 || n > 9) {
+        t->freq_rej++;
+        return;
+    }
+    if (!(radio_settings[VFO_A + (radio_settings[MAIN] & 1u)] & 1u)) {
+        t->freq_rej++;                       /* memory channel: refuse, leave the codeplug alone */
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        uint32_t c = p[i];
+        if (c < '0' || c > '9') {
+            t->freq_rej++;
+            return;
+        }
+        f = f * 10u + (c - '0');
+    }
+    if (f < 10000000u || f > 60000000u) {    /* 100-600 MHz in 10 Hz units; the clamp does the rest */
+        t->freq_rej++;
+        return;
+    }
+    freq_10hz_to_bcd(f, rec);                /* RX frequency, record +0 */
+    rec[4] = 0; rec[5] = 0; rec[6] = 0; rec[7] = 0;   /* offset 0 -> simplex */
+    t->freq_set++;
+    sides_reload_freqs();
+    chan_apply();
+    app_event_post(0x7FFFFFFF);
+}
+
 static uint32_t kiss_feed(struct tnc *t, const volatile uint8_t *p, uint32_t n)
 {
     for (uint32_t i = 0; i < n; i++) {
@@ -224,6 +285,11 @@ static uint32_t kiss_feed(struct tnc *t, const volatile uint8_t *p, uint32_t n)
             if (k == K_HW && t->hwn == 4 && t->hw[0] == 'E' && t->hw[1] == 'X' && t->hw[2] == 'I' && t->hw[3] == 'T') {
                 tnc_mode_apply(t, 0, 0);
                 return n;
+            }
+            if (k == K_HW && t->hwn > 4 && t->hwn <= HWXMAX
+                    && t->hwx[0] == 'F' && t->hwx[1] == 'R' && t->hwx[2] == 'E' && t->hwx[3] == 'Q') {
+                set_freq(t, t->hwx + 4, t->hwn - 4u);
+                continue;
             }
             continue;
         }
@@ -254,6 +320,8 @@ static uint32_t kiss_feed(struct tnc *t, const volatile uint8_t *p, uint32_t n)
         } else if (t->kin == K_HW) {
             if (t->hwn < 4)
                 t->hw[t->hwn] = (uint8_t)b;
+            if (t->hwn < HWXMAX)
+                t->hwx[t->hwn] = (uint8_t)b;
             if (t->hwn < 255)
                 t->hwn++;
         } else {                             /* K_PARAM */

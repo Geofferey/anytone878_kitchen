@@ -405,6 +405,29 @@ talk-group list alone fills 0x2680000–0x28FFFFF (1000 entries per pair, 10 pai
   Port nibbles are ignored.
 
 **TX path** (stock APRS AFSK, reused):
+### Setting the frequency from the host
+
+KISS SetHardware (cmd 6) with payload `FREQ<digits>`, digits in 10 Hz units as the firmware counts
+frequency everywhere: `C0 06 "FREQ14439000" C0` for 144.390 MHz. `tools/kiss.py freq 144.390` sends
+it. `set_freq` writes the record's RX frequency with `freq_10hz_to_bcd`, **zeroes the offset at +4**
+so the side is simplex, then runs the stock retune (`sides_reload_freqs`, `chan_apply`,
+`app_event_post(0x7FFFFFFF)`) -- the keypad's own recipe, RAM only, no NAND wear.
+
+Zeroing the offset is the point as much as the frequency is: it makes `tx_freq_a == rx_freq_a`, so
+the commonest reason the TX gate refuses (a channel programmed with a repeater offset) goes away.
+With the offset at 0 its sign bits in +8 do not matter either.
+
+Refused, silently, when:
+- the main side is **not in VFO mode** -- on a memory channel this would be editing that channel's
+  record, and a later `chan_rec_save_current` would commit it to NAND. Changing someone's codeplug
+  from a packet command is not acceptable, so it declines instead;
+- the radio is transmitting (`rf_tx_active`) or the TX machine is not idle;
+- the payload is empty, over 9 digits, has a non-digit, or is outside 100-600 MHz.
+
+What it does **not** bypass: `sides_reload_freqs` runs `freq_clamp_to_region`, so the region's band
+plan still clamps the result -- this cannot reach a frequency the radio would refuse from the
+keypad. TX Prohibit lives at record +9 and is untouched, so that gate applies as before.
+
 1. The TX state machine (in `tnc_p3`) waits for `rf_tx_active`, `sig_seq_state` and `ana_sq_open`
    to clear, then for p-persistence.
 2. It checks the main side: `cur_chan_rec[8] & 3` must be 0 (pure analog), `cur_chan_rec[9] & 0x60`

@@ -6,6 +6,7 @@
   kiss.py off                        leave TNC mode with the KISS exit frame  C0 06 'EXIT' C0
   kiss.py send SRC DST [-p VIA,..] TEXT   transmit one UI frame (TNC mode)
   kiss.py listen [SECONDS]           print received frames in TNC2 format (TNC mode)
+  kiss.py freq MHZ                   retune the main side, simplex (VFO mode only)
   kiss.py raw HEX                    write raw bytes (e.g. a hand-made KISS frame)
 
 For real packet work (BBS, Winlink, APRS clients) point the application at the serial port as a
@@ -119,6 +120,19 @@ def main():
                     except Exception:
                         print(time.strftime("%H:%M:%S"), "undecodable", f[1:].hex())
                     sys.stdout.flush()
+    elif a[0] == "freq":
+        if len(a) < 2:
+            raise SystemExit("freq needs a frequency in MHz, e.g. 144.390")
+        mhz = float(a[1])
+        tenhz = int(round(mhz * 100000.0))
+        if not 1000000 <= tenhz <= 60000000:
+            raise SystemExit("%.4f MHz is outside what the radio will accept" % mhz)
+        r.s.write(kiss(0x06, b"FREQ%d" % tenhz))
+        r.s.flush()
+        time.sleep(0.6)
+        print("asked for %.5f MHz (simplex: the channel's offset is zeroed)" % (tenhz / 100000.0))
+        print("the main side must be in VFO mode, or it is refused so the codeplug is not touched;")
+        print("the region's band plan still clamps it. Check with: radio.py peek 0x200003c4 4")
     elif a[0] == "raw":
         r.s.write(bytes.fromhex(a[1]))
         r.s.flush()

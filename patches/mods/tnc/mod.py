@@ -314,6 +314,62 @@ def test(e, m, fw):
     e.w8(fw["usb_dev_state"], 3)
     arms.clear()
 
+    # --- KISS SetHardware "FREQ": retune from the host, with every guard checked
+    # Only freq_10hz_to_bcd is stubbed here. sides_reload_freqs, chan_apply and app_event_post
+    # already are, further up, and modemu's stub() adds a unicorn hook every call without removing
+    # the previous one -- so re-stubbing an address makes its callback fire twice. Watch e.calls
+    # for those instead, and reuse the existing events list.
+    bcd = []
+    e.stub(fw["freq_10hz_to_bcd"], lambda e: bcd.append((e.arg(0), e.arg(1))))
+    st = tn()
+    seen = lambda a: e.calls.count(a & ~1)
+    e.w8(RS + 0x2C, 0)                      # main = side A
+    e.w8(RS + 0x15, 1)                      # side A in VFO mode
+    e.w8(fw["rf_tx_active"], 0)
+    e.w8(st + 5, 0)                         # T_IDLE
+    e.w32(REC + 4, 0x12345678)              # a repeater offset to be cleared
+
+    def hw(payload):
+        bcd.clear(); events.clear()
+        before = (seen(fw["sides_reload_freqs"]), seen(fw["chan_apply"]))
+        r = out_packet(kiss(0x06, payload.encode()))
+        hw.ran = (seen(fw["sides_reload_freqs"]) > before[0], seen(fw["chan_apply"]) > before[1])
+        return r
+
+    hw("FREQ14439000")
+    assert bcd and bcd[0][0] == 14439000, "must convert the decimal 10 Hz value: %r" % (bcd,)
+    assert bcd[0][1] == REC, "BCD must land at the record's RX frequency"
+    assert e.r32(REC + 4) == 0, "the offset must be zeroed, so TX == RX"
+    assert hw.ran == (True, True), "stock retune path must run, got %r" % (hw.ran,)
+    assert events and set(events) == {0x7FFFFFFF}, "app_event_post got %r" % (events,)
+
+    # refused: a memory channel (editing it would mean touching the codeplug)
+    e.w8(RS + 0x15, 0)
+    e.w32(REC + 4, 0x11223344)
+    hw("FREQ14439000")
+    assert not bcd and hw.ran == (False, False), "a memory channel must be refused"
+    assert e.r32(REC + 4) == 0x11223344, "and the record must be left untouched"
+    e.w8(RS + 0x15, 1)
+
+    # refused: while transmitting, and while the TX machine is busy
+    for setup in (lambda: e.w8(fw["rf_tx_active"], 1), lambda: e.w8(st + 5, 3)):
+        setup()
+        hw("FREQ14439000")
+        assert not bcd, "must refuse while transmitting or mid-TX"
+        e.w8(fw["rf_tx_active"], 0)
+        e.w8(st + 5, 0)
+
+    # refused: malformed, empty, too long, and out of the sane range
+    for bad in ("FREQ", "FREQ1443900x", "FREQ1234567890", "FREQ9000000", "FREQ70000000"):
+        hw(bad)
+        assert not bcd and hw.ran == (False, False), "must refuse %r" % bad
+
+    # accepted again afterwards, so a refusal leaves no sticky state
+    hw("FREQ43000000")
+    assert bcd and bcd[0][0] == 43000000, "must still accept a good command after refusals"
+    assert hw.ran == (True, True)
+    e.w32(REC + 4, 0)
+
     # --- menu icon: stock draw first, then our 16x16 over our row's slot (both backgrounds); others untouched
     import modemu
     from unicorn.arm_const import UC_ARM_REG_SP
@@ -397,6 +453,6 @@ def test(e, m, fw):
     e.call(s["tnc_rx_arm"], HANDLE)
     assert arms == [HANDLE] and e.r32(fw["usb_rx_pending_len"]) == 8, "TNC off: stock link untouched"
     return r + "; TNC: menu row on the real vis->ID map (ana/dig, BT), RX->KISS (escapes, 300 B frame), " \
-        "KISS->CSMA->stock prepare+bit pump->HDLC == frame+FCS (2 packets, TXDELAY), freq/preamble restored, offset refused, TX Prohibit refused (all three non-zero encodings) and Off still transmits, icon, EXIT; " \
+        "KISS->CSMA->stock prepare+bit pump->HDLC == frame+FCS (2 packets, TXDELAY), freq/preamble restored, offset refused, TX Prohibit refused (all three non-zero encodings) and Off still transmits, icon, EXIT, FREQ retunes via the stock path and is refused on a memory channel, during TX, malformed or out of range; " \
         "USB recovery: p3 re-arms the OUT endpoint after a link drop and after stalled OUT bytes, never twice; " \
         "mode: dual watch/digital off and back, persisted, restored at boot, status row"
