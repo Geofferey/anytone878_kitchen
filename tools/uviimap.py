@@ -250,16 +250,17 @@ def build(uv, uvii, funcs, verbose=False):
         if not body:
             unmapped.append((entry, lo, hi, "empty body"))
             continue
-        # A short function cannot carry 24 bytes of signature, but if the mapped functions either
-        # side of it agree on a delta then landing at that same delta is itself strong evidence:
-        # the image moves in runs, so a short body between two agreeing anchors has nowhere else to
-        # be. Only then is the floor lowered.
+        # A short function cannot carry 24 bytes of signature, so the floor drops for a delta one
+        # of its neighbours already moved by: the image shifts in runs, so that is where a short
+        # body is most likely to be. The neighbours need NOT agree -- requiring that lost
+        # apc_dac_write (22 bytes, 18 unmasked) because it sits exactly on a boundary between a
+        # +0x4 run and a +0x38 one. Uniqueness across the candidates is what decides, with the
+        # same-kind mask checks and step 4's order invariant behind it.
         pred = predicted(lo)
-        anchored = len(set(pred)) == 1
         order = list(dict.fromkeys(pred + deltas))
         hits = []
         for d in order:
-            floor = MIN_UNMASKED_ANCHORED if (anchored and d in pred) else MIN_UNMASKED
+            floor = MIN_UNMASKED_ANCHORED if d in pred else MIN_UNMASKED
             if compatible(body, at, uvii, lo + d, floor):
                 hits.append(d)
         if len(hits) == 1:

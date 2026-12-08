@@ -27,6 +27,7 @@ extern volatile uint8_t  aprs_board_present;
 extern volatile uint8_t  uart4_rx_char;       /* the byte UART4_IRQHandler just received */
 
 /* functions */
+void DAC_SetChannel1Data(uint32_t align, uint32_t data);   /* apc_dac_write's PA drive write */
 void bt_uart4_rx_byte(void);                 /* takes the byte from uart4_rx_char itself */
 void tim6_audio_zero_cross_period(void);
 void tim6_set_rate(uint32_t period, uint32_t prescaler);

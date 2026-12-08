@@ -36,6 +36,8 @@ build "mods: baseline + aprs_rx + scope" 860f55cff983d5eb18dc0f08d7c6e23578e1cde
 build "debug channel v2 (on r1) D878UVII" 86b9c9bcefbb89b3040be348ebcf0b9cb0c5bffd45940f6c8f073f9889aa0749 	"$ROOT/out/D878UVII_V4.00_bandunlock_r1_dbg2/D878UVII_V4.00_bandunlock_r1_dbg2.bin" "$PY" "$ROOT/patches/mkpatch_debug.py" uvii
 build "mods: baseline + tnc D878UVII (addresses from tools/uviimap.py)" de8214cac66310deb528fc13fbc2d575c3da8d3edff3940dc080dc996dd4e11e 	"$ROOT/out/D878UVII_V4.00_base+tnc/D878UVII_V4.00_base+tnc.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc
 build "mods: baseline + uartsniff D878UVII" 325746ea9b15a072032f2a67f358b32b5f9645598eb501976d47948ec1a3537f "$ROOT/out/D878UVII_V4.00_base+uartsniff/D878UVII_V4.00_base+uartsniff.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii uartsniff
+build "mods: baseline + ulpower" d8ed9dc089eb390263c4272ad48789fd0c81ee93f9104e6066c866f54a1c584a "$ROOT/out/D878UV_V4.00_base+ulpower/D878UV_V4.00_base+ulpower.bin" "$PY" "$ROOT/patches/modbuild.py" ulpower
+build "mods: baseline + tnc + uartsniff + ulpower D878UVII (three mods)" bd66bd1066d7650b4307b913d842ae708c035a0ea5fa3d57e340c92614481a4b "$ROOT/out/D878UVII_V4.00_base+tnc+uartsniff+ulpower/D878UVII_V4.00_base+tnc+uartsniff+ulpower.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc uartsniff ulpower
 build "mods: baseline + tnc + uartsniff D878UVII (two mods, independent hooks)" c1009fcc90ab2ce6954770f4dbc68f49a548065eb83dccc8e81f84c4b7b54c6b "$ROOT/out/D878UVII_V4.00_base+tnc+uartsniff/D878UVII_V4.00_base+tnc+uartsniff.bin" "$PY" "$ROOT/patches/modbuild.py" --model uvii tnc uartsniff
 check "uviimap: sites agree with bandunlock_sigs, 20 hooks port, map ordered, fw.h globals resolve" 	"$PY" -I "$ROOT/tools/uviimap.py" --selftest
 check "selfflash: flasher emulated (USB + flash controller models, both bank1 page sizes)" \
@@ -49,6 +51,7 @@ check "radio.py --help" "$PY" "$ROOT/tools/radio.py" --help
 check "flash.py --help" "$PY" "$ROOT/tools/flash.py" --help
 check "txaudio.py --help" "$PY" "$ROOT/tools/txaudio.py" --help
 check "scope.py --help" "$PY" "$ROOT/tools/scope.py" --help
+check "ulpower.py --help" sh -c "'$PY' '$ROOT/tools/ulpower.py' 2>&1 | grep -q ceiling"
 check "uart4.py --help" sh -c "'$PY' '$ROOT/tools/uart4.py' 2>&1 | grep -q uartsniff"
 check "afsk1200 reference decoder selftest" "$PY" -I "$ROOT/tools/afsk1200.py" --selftest
 
